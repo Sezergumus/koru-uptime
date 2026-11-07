@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// Runs database-free checks and keeps network diagnostics out of CLI error output.
+import { readFileSync } from 'node:fs';
+import { runProbe } from '../core/probes/index.ts';
+import { parseCheck, UsageError } from './arguments.ts';
+
+const HELP = `koru — one-shot uptime checks
+
+Usage: koru check <target> [options]
+
+Targets:
+  https://example.com/health     HTTP status (200–299 by default)
+  tcp://127.0.0.1:5432           TCP connection (port required)
+  dns://example.com              DNS lookup (A by default)
+  ssl://example.com:443          Verified TLS certificate and expiry
+
+Options:
+  --timeout <ms>                Overall timeout, 1–300000 (default 10000)
+  --json                        Emit one sanitized JSON result
+  --status <code>               HTTP: exact expected status
+  --contains <text>             HTTP: UTF-8 assertion, body capped at 1 MiB
+  --record <A|AAAA>              DNS: record type
+  --expect <address>             DNS: require this address in the answer
+  --server <ip[:port]>           DNS: resolver override
+  --warn-days <days>             SSL: expiry warning (default 14)
+  --ca <file>                    SSL: add a private PEM trust anchor
+  --help, -h                     Show this help
+  --version, -v                  Show package version
+
+Exit: 0 UP; 1 DOWN/DEGRADED; 2 usage; 130 SIGINT; 143 SIGTERM.
+Daemon, YAML, storage, and UI commands are planned; see the project spec.
+`;
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  if (
+    args.length === 0 ||
+    (args.length === 1 && ['--help', '-h'].includes(args[0] ?? ''))
+  ) {
+    process.stdout.write(HELP);
+    return;
+  }
+  if (args.length === 1 && ['--version', '-v'].includes(args[0] ?? '')) {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { version: string };
+    process.stdout.write(`${pkg.version}\n`);
+    return;
+  }
+  if (args[0] !== 'check') {
+    throw new UsageError(
+      'This command is not available yet. Run koru --help for supported usage.',
+    );
+  }
+  if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+    process.stdout.write(HELP);
+    return;
+  }
+  const { monitor, json } = await parseCheck(args.slice(1));
+  const controller = new AbortController();
+  let signalExitCode = 130;
+  const interrupt = () => {
+    signalExitCode = 130;
+    controller.abort();
+  };
+  const terminate = () => {
+    signalExitCode = 143;
+    controller.abort();
+  };
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', terminate);
+  try {
+    const result = await runProbe(monitor, controller.signal);
+    if (json) {
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+    } else {
+      const details = [
+        'errorCode' in result ? result.errorCode : '',
+        result.statusCode === undefined ? '' : `HTTP ${result.statusCode}`,
+        result.daysRemaining === undefined
+          ? ''
+          : `${result.daysRemaining}d remaining`,
+      ].filter(Boolean);
+      process.stdout.write(
+        `${result.status} ${result.latencyMs}ms${details.length ? ` ${details.join(' ')}` : ''}\n`,
+      );
+    }
+    process.exitCode =
+      result.status === 'UP'
+        ? 0
+        : result.status === 'CANCELLED'
+          ? signalExitCode
+          : 1;
+  } finally {
+    process.removeListener('SIGINT', interrupt);
+    process.removeListener('SIGTERM', terminate);
+  }
+}
+
+await main().catch((error: unknown) => {
+  process.stderr.write(
+    `koru: ${error instanceof UsageError ? error.message : 'Unexpected error. Check configuration and retry.'}\n`,
+  );
+  process.exitCode = 2;
+});
