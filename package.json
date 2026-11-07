@@ -23,7 +23,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-timeout=15000 test/probes.test.ts test/cli.test.ts test/db.test.ts test/migrations.test.ts test/engineLock.test.ts test/stateMachine.test.ts test/scheduler.test.ts test/writeBuffer.test.ts test/engine.test.ts test/rollup.test.ts",
+    "test": "node --test --test-timeout=15000 test/config.test.ts test/probes.test.ts test/cli.test.ts test/db.test.ts test/migrations.test.ts test/engineLock.test.ts test/stateMachine.test.ts test/scheduler.test.ts test/writeBuffer.test.ts test/engine.test.ts test/rollup.test.ts",
     "build": "tsc -p tsconfig.build.json",
     "test:dist": "node --test --test-timeout=15000 test/dist.test.ts"
   },
@@ -34,6 +34,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "better-sqlite3": "13.0.3"
+    "better-sqlite3": "13.0.3",
+    "yaml": "2.9.1"
   }
 }
