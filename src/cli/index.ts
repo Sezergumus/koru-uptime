@@ -3,10 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { runProbe } from '../core/probes/index.ts';
 import { parseCheck, UsageError } from './arguments.ts';
+import { runValidate } from './validate.ts';
 
-const HELP = `koru — one-shot uptime checks
+const HELP = `koru — uptime checks and configuration validation
 
 Usage: koru check <target> [options]
+       koru validate --config <file> [--json]
 
 Targets:
   https://example.com/health     HTTP status (200–299 by default)
@@ -27,8 +29,12 @@ Options:
   --help, -h                     Show this help
   --version, -v                  Show package version
 
-Exit: 0 UP; 1 DOWN/DEGRADED; 2 usage; 130 SIGINT; 143 SIGTERM.
-Daemon, YAML, storage, and UI commands are planned; see the project spec.
+validate checks a koru.yml file without probing, opening SQLite, or creating
+files. Exit 2 reports an invalid file.
+
+Exit: 0 UP/valid; 1 DOWN/DEGRADED; 2 usage or invalid configuration;
+      130 SIGINT; 143 SIGTERM.
+Server and UI commands are planned; see the project spec.
 `;
 
 async function main(): Promise<void> {
@@ -45,6 +51,14 @@ async function main(): Promise<void> {
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { version: string };
     process.stdout.write(`${pkg.version}\n`);
+    return;
+  }
+  if (args[0] === 'validate') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    await runValidate(args.slice(1));
     return;
   }
   if (args[0] !== 'check') {
