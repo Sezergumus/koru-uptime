@@ -1,13 +1,24 @@
 // Exercises koru run in-process with injected signals, real SQLite, and loopback targets.
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { engineOptions, runContinuous } from '../src/cli/run.ts';
 import { openDatabase } from '../src/core/db.ts';
 import { tcpFixture } from './helpers.ts';
 import { temporaryStorage } from './storageHelpers.ts';
+
+// Reserves then releases a loopback port so connections to it are refused.
+async function unusedPort(): Promise<number> {
+  const server = createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
 
 function yamlFor(port: number, name = 'Sensitive Name') {
   return `version: 1
@@ -206,4 +217,63 @@ test('pretty output is used on an interactive terminal without --json', async (t
   assert.equal(await result, 0);
   assert.match(out[0] ?? '', /^\d{4}-\d{2}-\d{2}T[\d:.]+Z started /);
   assert.throws(() => JSON.parse(out[0] ?? ''));
+});
+
+test('a multi-monitor run reports UP, a confirmed DOWN incident, and persists both', async (t) => {
+  const up = await tcpFixture(t);
+  const closedPort = await unusedPort();
+  const { fixture, config, data } = session(
+    t,
+    `version: 1
+monitors:
+  - key: healthy
+    name: Healthy
+    type: TCP
+    host: 127.0.0.1
+    port: ${up.port}
+    interval_seconds: 1
+    timeout_ms: 500
+  - key: broken
+    name: Broken
+    type: TCP
+    host: 127.0.0.1
+    port: ${closedPort}
+    interval_seconds: 1
+    timeout_ms: 500
+    failure_threshold: 1
+`,
+  );
+  const run = start(config, data);
+  await run.until((lines) =>
+    lines.some(
+      (line) => line.includes('"incident"') && line.includes('opened'),
+    ),
+  );
+  await run.until((lines) =>
+    lines.some(
+      (line) => line.includes('"healthy"') && line.includes('"check"'),
+    ),
+  );
+  run.stop();
+  assert.equal(await run.result, 0);
+  const parsed = events(run.out);
+  assert.ok(
+    parsed.some(
+      (event) =>
+        event.event === 'state' &&
+        event.key === 'broken' &&
+        event.to === 'DOWN',
+    ),
+  );
+  assert.ok(
+    parsed.some(
+      (event) => event.event === 'incident' && event.key === 'broken',
+    ),
+  );
+  assert.ok(!run.out.join('').includes(String(closedPort)));
+  const db = openDatabase(data);
+  fixture.cleanup(() => db.close());
+  assert.ok(db.listIncidents('broken').length >= 1);
+  assert.equal(db.listIncidents('healthy').length, 0);
+  assert.ok(db.listChecks('healthy').length >= 1);
 });
