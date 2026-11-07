@@ -1,6 +1,6 @@
 # Internal roll-ups and maintenance
 
-Phase 1 step 5 adds hourly/daily history, confirmed coverage, and retention to the internal storage/engine APIs. These APIs do not expose a continuous CLI, YAML loader, HTTP service, or UI.
+Phase 1 step 5 adds hourly/daily history, confirmed coverage, and retention to the internal storage/engine APIs. `koru run` applies the configured retention (see [configuration](configuration.md)); these APIs expose no HTTP service or UI.
 
 ## Reading history
 

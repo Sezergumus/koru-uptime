@@ -25,7 +25,7 @@ try {
 }
 ```
 
-The example imports from the repository root. Built code uses `dist/core/db.js` instead. `createMonitor` is an insertion, not an upsert; a duplicate key fails. YAML diff/sync is a later feature.
+The example imports from the repository root. Built code uses `dist/core/db.js` instead. `createMonitor` is an insertion, not an upsert; a duplicate key fails. YAML diff/sync is built on top of it; see [configuration](configuration.md).
 
 `openDatabase` creates/canonicalizes a local directory, exclusively creates `engine.lock`, opens `koru.db`, applies connection PRAGMAs, and runs pending numbered migrations. It releases ownership if initialization fails. New directories/files use restrictive modes where the operating system supports them. A nonregular database file is rejected. Use a local filesystem; network-shared storage is unsupported.
 

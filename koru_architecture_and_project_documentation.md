@@ -18,7 +18,7 @@ No runtime dependencies are needed for the first delivery. Add `better-sqlite3`,
 
 Delivered after the first checker: Phase 1 step 3, the internal SQLite storage and ownership API. `better-sqlite3` is now installed for this feature. See [the storage API](docs/storage.md) and `PROJECT_STATUS.md` for the implemented surface and its verification.
 
-Also delivered: Phase 1 step 4, the internal scheduler/state-machine/write-buffer engine, and step 5, hourly/daily roll-ups, confirmed coverage, retention, and bounded maintenance. See [the engine API](docs/engine.md) and [roll-ups](docs/rollups.md). YAML/continuous CLI integration, server, and UI work remains outstanding. These library milestones do not make `koru run` or `serve` available yet.
+Also delivered: Phase 1 step 4, the internal scheduler/state-machine/write-buffer engine, and step 5, hourly/daily roll-ups, confirmed coverage, retention, and bounded maintenance. See [the engine API](docs/engine.md) and [roll-ups](docs/rollups.md). Phase 1 step 6 then added the YAML loader, `koru validate`, atomic idempotent sync, and `koru run` ([configuration](docs/configuration.md)). The server and UI remain outstanding; `serve` is not available yet.
 
 ## 2. Commands and modes
 
@@ -31,7 +31,7 @@ Also delivered: Phase 1 step 4, the internal scheduler/state-machine/write-buffe
 | `koru serve --headless --config <file>` | Same HTTP and heartbeat capabilities, without the SPA                                | Yes           | Yes, exclusive engine owner |
 | `koru status`                           | Read sanitized engine state from the authenticated API                               | No            | No direct database access   |
 
-Only `check`, `--help`, and `--version` are implemented in the first delivery. Other commands exit 2 with an actionable message. `run` configurations containing heartbeat monitors fail validation, because `run` cannot receive them. A notification channel unsupported in a selected mode also fails validation before the engine starts.
+`check`, `validate`, `run`, `--help`, and `--version` are implemented. Other commands exit 2 with an actionable message. `run` configurations containing heartbeat monitors fail validation, because `run` cannot receive them. A notification channel unsupported in a selected mode also fails validation before the engine starts.
 
 One-shot check interface:
 
@@ -63,11 +63,11 @@ Scheduler: one min-heap, one wake-up timer, default global concurrency 10, jitte
 
 The delivered scheduler spreads initial checks across up to 1,000 ms, caps interval jitter at ±10%, and schedules the next interval from the last launch. A long-running check may have one immediately due successor after completion; missed intervals never allocate extra work. A full worker pool waits for completion rather than scheduling repeated zero-delay wakeups. Engine observation timestamps are clamped to a nondecreasing sequence per monitor when the wall clock goes backwards; monotonic due times/durations remain independent of wall-clock adjustments. Confirmation streaks are held in memory and restart from zero; the persisted state keeps the last confirmed transition plus flushed check/freshness metadata.
 
-The current engine takes a static configuration snapshot on start, checks ownership/configuration before and after each probe, and fails safely if target/schedule/mode settings change while it is active. Stop the engine before applying those changes. Dynamic reload/sync belongs to the YAML milestone. Persisted data events are emitted only after commit; synchronous or asynchronous subscriber failures are isolated and reported as listenerError without replaying committed writes.
+The current engine takes a static configuration snapshot on start, checks ownership/configuration before and after each probe, and fails safely if target/schedule/mode settings change while it is active. Stop the engine before applying those changes. `koru run` re-syncs the file on every start; live in-process reload is not implemented. Persisted data events are emitted only after commit; synchronous or asynchronous subscriber failures are isolated and reported as listenerError without replaying committed writes.
 
 ## 4. Configuration ownership
 
-Target YAML shape for Phase 1 (not yet consumed by the one-shot checker):
+Phase 1 YAML shape, consumed by `koru validate` and `koru run` (full rules in [configuration](docs/configuration.md)):
 
 ```yaml
 version: 1
@@ -106,7 +106,7 @@ monitors:
     warn_days: 14
 ```
 
-Stable keys are unique within the instance. Configuration is validated fully before a transaction applies an idempotent diff. Reject unknown fields, duplicate keys, invalid timeouts, unsupported protocols, unresolved environment references, and references to absent channels. Environment interpolation accepts `${NAME}` references; secrets must be references, never literal YAML values. Preserve the reference for display/export; resolved values stay out of logs.
+Stable keys are unique within the instance. Configuration is validated fully before a transaction applies an idempotent diff. Reject unknown fields, duplicate keys, invalid timeouts, unsupported protocols, unresolved environment references, and references to absent channels. Environment interpolation accepts `${NAME}` references; secrets must be references, never literal YAML values. Preserve the reference for display/export; resolved values stay out of logs. Until encrypted secret storage ships with notifications, Phase 1 rejects every `${NAME}` reference and credential-looking URL query value, and does not support `headers`; see [configuration](docs/configuration.md).
 
 Each monitor has `source = yaml | ui`. YAML owns YAML monitor settings; UI/API edits to them return 409 and direct the administrator to the file. UI-created monitors have independent keys; a collision fails the whole sync. Removing a YAML entry archives its monitor without deleting history. Re-adding the same key reactivates the same monitor with UNKNOWN health. The UI may run an immediate check for a YAML monitor but may not change its configuration/mode. Failed validation or sync leaves the previous configuration active. Reloads are explicit in v1, without a filesystem watcher.
 

@@ -4,13 +4,15 @@ Developer-focused, self-hosted uptime monitoring. The first working slice is a d
 
 **Implemented:** one-shot probes, timeouts, cancellation, HTTP status/body assertions, DNS A/AAAA assertions, certificate expiry warnings, sanitized JSON output.
 
-**Storage foundation:** an internal SQLite API now provides transactional migrations, persisted monitors/checks/state/incidents, atomic health transitions, and exclusive ownership of a local data directory. The CLI remains database-free; continuous monitoring and history commands are not exposed yet.
+**Storage foundation:** an internal SQLite API now provides transactional migrations, persisted monitors/checks/state/incidents, atomic health transitions, and exclusive ownership of a local data directory. One-shot `check` and `validate` stay database-free; only `run` opens the database.
 
 **Engine foundation:** an internal monitoring engine now schedules probes with a single min-heap loop, bounded concurrency, anti-flapping confirmation, ordered write buffering, committed events, and graceful shutdown. See [the engine API](docs/engine.md) for programmatic use.
 
 **History foundation:** hourly exact p95, merged daily/long-range histograms, confirmed time-weighted coverage, resumable catch-up, and dependency-safe retention are implemented internally. See [roll-ups and maintenance](docs/rollups.md) for overflow behavior and bounded maintenance limits.
 
-**Planned:** `koru.yml`, the continuous-mode CLI, alert delivery, heartbeats, authenticated server, and a web UI. `run`, `serve`, `validate`, and `status` currently return an explicit unavailable-command error.
+**Configuration and continuous mode:** `koru validate --config koru.yml` checks a strict YAML file without probing or touching storage. `koru run --config koru.yml` syncs the YAML-owned monitors into a local data directory, owns it exclusively, and prints sanitized events until SIGINT/SIGTERM. See [YAML configuration and continuous CLI](docs/configuration.md) for the format, sync rules, and the limits (no secrets or heartbeats yet).
+
+**Planned:** alert delivery, heartbeats, authenticated server, and a web UI. `serve` and `status` currently return an explicit unavailable-command error.
 
 ## Requirements
 
@@ -65,13 +67,13 @@ DNS supports `--record A|AAAA`, `--expect <address>`, and `--server <ip[:port]>`
 
 Results omit target URLs, URL queries, response bodies, DNS answers, and raw network errors. Invalid arguments produce a safe stderr diagnostic. URL credentials are rejected. This local operator tool can check private addresses.
 
-| Exit code | Meaning                              |
-| --------- | ------------------------------------ |
-| 0         | UP                                   |
-| 1         | DOWN or DEGRADED                     |
-| 2         | Invalid input or unavailable command |
-| 130       | Cancelled by SIGINT                  |
-| 143       | Cancelled by SIGTERM                 |
+| Exit code | Meaning                                                      |
+| --------- | ------------------------------------------------------------ |
+| 0         | UP, valid configuration, or graceful `run` stop              |
+| 1         | DOWN or DEGRADED                                             |
+| 2         | Invalid input, invalid configuration, or unavailable command |
+| 130       | Cancelled by SIGINT                                          |
+| 143       | Cancelled by SIGTERM                                         |
 
 ## Project agreement
 

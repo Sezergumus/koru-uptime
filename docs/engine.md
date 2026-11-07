@@ -1,6 +1,6 @@
 # Internal monitoring engine
 
-The engine in `src/core/engine.ts` combines probes and SQLite storage with a scheduler, pure health state machine, ordered write buffer, committed events, bounded history maintenance, and shutdown lifecycle. It is a programmatic core API. YAML loading, `koru run`, notification delivery, HTTP serving, and UI integration are not implemented yet. See [roll-ups and maintenance](rollups.md) for delivered history behavior.
+The engine in `src/core/engine.ts` combines probes and SQLite storage with a scheduler, pure health state machine, ordered write buffer, committed events, bounded history maintenance, and shutdown lifecycle. It is a programmatic core API. `koru run` hosts it with a YAML loader (see [configuration](configuration.md)); notification delivery, HTTP serving, and UI integration are not implemented yet. See [roll-ups and maintenance](rollups.md) for delivered history behavior.
 
 ## Programmatic use
 
