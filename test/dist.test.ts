@@ -1,10 +1,13 @@
 // Exercises emitted JavaScript to detect source-extension and packaging regressions.
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { openDatabase } from '../src/core/db.ts';
 import { fastMonitor } from './engineHelpers.ts';
 import { FakeRuntime } from './fakeRuntime.ts';
-import { cli, httpFixture } from './helpers.ts';
+import { cli, httpFixture, tcpFixture } from './helpers.ts';
 import {
   confirmedUp,
   monitorInput,
@@ -142,4 +145,75 @@ test('compiled engine runs confirmed checks and releases storage on shutdown', a
   const reopened = fixture.open();
   assert.equal(reopened.listChecks('api').length, 1);
   assert.equal(reopened.getState('api')?.health, 'UP');
+});
+
+test('compiled validate accepts and rejects files without loading SQLite or writing files', async (t) => {
+  const fixture = temporaryStorage(t);
+  const valid = join(fixture.directory, 'valid.yml');
+  const invalid = join(fixture.directory, 'invalid.yml');
+  writeFileSync(
+    valid,
+    'version: 1\nmonitors:\n  - { key: db, name: DB, type: TCP, host: 127.0.0.1, port: 5432 }\n',
+  );
+  writeFileSync(invalid, 'version: 2\nmonitors: []\n');
+  const entry = new URL('../dist/cli/index.js', import.meta.url).href;
+  const result = await nodeScript(
+    `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(specifier, context, nextResolve) {
+      if (specifier.includes('better-sqlite3')) throw new Error('validate must not load SQLite.');
+      return nextResolve(specifier, context);
+    }});
+    process.argv = [process.execPath, ${JSON.stringify(entry)}, 'validate', '--config', process.argv[1]];
+    await import(${JSON.stringify(entry)});
+  `,
+    [valid],
+    { cwd: fixture.directory },
+  );
+  assert.equal(result.stdout, 'Configuration is valid: 1 monitor.\n');
+  assert.deepEqual(readdirSync(fixture.directory).sort(), [
+    'invalid.yml',
+    'valid.yml',
+  ]);
+  const rejected = await cli(['validate', '--config', invalid], true);
+  assert.equal(rejected.code, 2);
+  assert.match(rejected.stderr, /version/);
+});
+
+test('compiled run syncs YAML, records history, and stops on an injected signal', async (t) => {
+  const fixture = temporaryStorage(t);
+  const target = await tcpFixture(t);
+  const config = join(fixture.directory, 'koru.yml');
+  const data = join(fixture.directory, 'data');
+  writeFileSync(
+    config,
+    `version: 1\nmonitors:\n  - { key: loopback, name: Loopback, type: TCP, host: 127.0.0.1, port: ${target.port}, interval_seconds: 1, timeout_ms: 500 }\n`,
+  );
+  const module = (await import(
+    new URL('../dist/cli/run.js', import.meta.url).href
+  )) as typeof import('../src/cli/run.ts');
+  const out: string[] = [];
+  const signals = new EventEmitter();
+  const result = module.runContinuous(
+    ['--config', config, '--data-dir', data, '--json'],
+    {
+      stdout: { write: (chunk) => out.push(chunk) },
+      stderr: { write: () => undefined },
+      signals,
+      engine: { initialSpreadMs: 0, jitter: 0 },
+    },
+  );
+  for (
+    let attempt = 0;
+    attempt < 250 && !out.some((line) => line.includes('"check"'));
+    attempt++
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  signals.emit('SIGTERM');
+  assert.equal(await result, 0);
+  const db = openDatabase(data);
+  fixture.cleanup(() => db.close());
+  assert.ok(db.listChecks('loopback').length >= 1);
+  assert.equal(db.getMonitor('loopback')?.source, 'yaml');
 });

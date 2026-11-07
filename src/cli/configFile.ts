@@ -76,15 +76,18 @@ export async function readConfigFile(path: string): Promise<KoruConfig> {
   return parseConfig(text);
 }
 
-export function reportConfigIssues(error: ConfigError, json: boolean): void {
+export function reportConfigIssues(
+  error: ConfigError,
+  json: boolean,
+  stdout: { write(chunk: string): unknown } = process.stdout,
+  stderr: { write(chunk: string): unknown } = process.stderr,
+): void {
   if (json) {
-    process.stdout.write(
-      `${JSON.stringify({ valid: false, issues: error.issues })}\n`,
-    );
+    stdout.write(`${JSON.stringify({ valid: false, issues: error.issues })}\n`);
     return;
   }
   const lines = error.issues.map(
     (issue) => `  ${issue.path ? `${issue.path}: ` : ''}${issue.message}`,
   );
-  process.stderr.write(`koru: ${error.message}\n${lines.join('\n')}\n`);
+  stderr.write(`koru: ${error.message}\n${lines.join('\n')}\n`);
 }

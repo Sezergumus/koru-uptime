@@ -9,6 +9,7 @@ const HELP = `koru — uptime checks and configuration validation
 
 Usage: koru check <target> [options]
        koru validate --config <file> [--json]
+       koru run --config <file> [--data-dir <dir>] [--json]
 
 Targets:
   https://example.com/health     HTTP status (200–299 by default)
@@ -32,7 +33,12 @@ Options:
 validate checks a koru.yml file without probing, opening SQLite, or creating
 files. Exit 2 reports an invalid file.
 
-Exit: 0 UP/valid; 1 DOWN/DEGRADED; 2 usage or invalid configuration;
+run syncs the YAML-owned monitors into --data-dir (default ./data), owns that
+directory exclusively, and prints sanitized events until SIGINT/SIGTERM. Output
+is JSON lines with --json, LOG_FORMAT=json, or a non-terminal stdout. Restart it
+to apply configuration changes. A signal-initiated graceful stop exits 0.
+
+Exit: 0 UP/valid/stopped; 1 DOWN/DEGRADED; 2 usage or invalid configuration;
       130 SIGINT; 143 SIGTERM.
 Server and UI commands are planned; see the project spec.
 `;
@@ -59,6 +65,16 @@ async function main(): Promise<void> {
       return;
     }
     await runValidate(args.slice(1));
+    return;
+  }
+  if (args[0] === 'run') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    // Loaded lazily so one-shot commands never import SQLite.
+    const { runContinuous } = await import('./run.ts');
+    process.exitCode = await runContinuous(args.slice(1));
     return;
   }
   if (args[0] !== 'check') {
