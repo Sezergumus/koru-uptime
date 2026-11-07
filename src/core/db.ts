@@ -248,6 +248,13 @@ export class KoruDatabase {
     });
   }
 
+  // Groups public operations into one rollback boundary; nested storage calls become savepoints.
+  atomically<T>(operation: () => T): T {
+    return this.perform(() =>
+      this.connection.transaction(operation).immediate(),
+    );
+  }
+
   getMonitor(key: string): StoredMonitor | undefined {
     return this.perform(() => {
       const row = this.statements.monitor.get(key);

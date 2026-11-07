@@ -12,7 +12,8 @@ export type StorageErrorCode =
   | 'CONSTRAINT_VIOLATION'
   | 'MONITOR_NOT_FOUND'
   | 'MONITOR_INACTIVE'
-  | 'INVALID_TRANSITION';
+  | 'INVALID_TRANSITION'
+  | 'SOURCE_CONFLICT';
 
 export class StorageError extends Error {
   readonly code: StorageErrorCode;
