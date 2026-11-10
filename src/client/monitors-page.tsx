@@ -1,11 +1,22 @@
-// Renders the Monitors view with a clean header, simple filter tabs, and comfortable 46px rows.
-import { Plus, Search } from 'lucide-react';
+// Renders the Monitors view with collapsible project grouping, conditional incident callout, and keyboard navigation.
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { computeTimeWeightedUptimePct, formatUptimePct } from './formatters.ts';
 import { MonitorInspector } from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
+import { StatusDot, type VisualState } from './status-dot.tsx';
+import type { ClientMonitor } from './types.ts';
 
 type HealthFilter = 'all' | 'issues' | 'paused';
+type GroupingMode = 'project' | 'layer' | 'flat';
 
 const SKELETON_ROW_KEYS = [
   'sk-1',
@@ -22,6 +33,7 @@ export function MonitorsPage() {
   const {
     monitors,
     datasetPreset,
+    selectedProjectFilter,
     selectedMonitorKey,
     selectedMonitor,
     flashedKeys,
@@ -29,6 +41,7 @@ export function MonitorsPage() {
     isShortcutsOpen,
     isNewMonitorOpen,
     editingMonitor,
+    setSelectedProjectFilter,
     setSelectedMonitorKey,
     openNewMonitorForm,
     openEditMonitorForm,
@@ -38,12 +51,35 @@ export function MonitorsPage() {
   } = useMonitorStore();
 
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all');
+  const [groupingMode, setGroupingMode] = useState<GroupingMode>('project');
+  const [collapsedSections, setCollapsedSections] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const toggleSection = (sectionName: string) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionName)) {
+        next.delete(sectionName);
+      } else {
+        next.add(sectionName);
+      }
+      return next;
+    });
+  };
 
   const filteredMonitors = useMemo(() => {
     const q = query.trim().toLowerCase();
     return monitors.filter((m) => {
+      if (
+        selectedProjectFilter !== null &&
+        m.project !== selectedProjectFilter
+      ) {
+        return false;
+      }
+
       if (healthFilter === 'issues') {
         const hasIssue =
           m.mode === 'ACTIVE' &&
@@ -59,14 +95,49 @@ export function MonitorsPage() {
 
       if (q.length > 0) {
         const hay =
-          `${m.name} ${m.key} ${m.group} ${m.config.type} ${m.source}`.toLowerCase();
+          `${m.name} ${m.key} ${m.project} ${m.group} ${m.config.type} ${m.source}`.toLowerCase();
         if (!hay.includes(q)) {
           return false;
         }
       }
       return true;
     });
-  }, [healthFilter, monitors, query]);
+  }, [healthFilter, monitors, query, selectedProjectFilter]);
+
+  const groupedSections = useMemo(() => {
+    if (groupingMode === 'flat') {
+      return [];
+    }
+    const map = new Map<string, ClientMonitor[]>();
+    for (const m of filteredMonitors) {
+      const key = groupingMode === 'project' ? m.project : m.group;
+      const list = map.get(key) ?? [];
+      list.push(m);
+      map.set(key, list);
+    }
+    return Array.from(map.entries()).map(([sectionName, items]) => {
+      const hasDown = items.some(
+        (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
+      );
+      const hasDegraded = items.some(
+        (m) => m.mode === 'ACTIVE' && m.health === 'DEGRADED',
+      );
+      const state: VisualState = hasDown
+        ? 'DOWN'
+        : hasDegraded
+          ? 'DEGRADED'
+          : 'UP';
+      const allDailyBuckets = items.flatMap((m) => m.dailyRollups);
+      const sectionUptimePct = computeTimeWeightedUptimePct(allDailyBuckets);
+
+      return {
+        sectionName,
+        items,
+        state,
+        sectionUptimePct,
+      };
+    });
+  }, [filteredMonitors, groupingMode]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -166,31 +237,48 @@ export function MonitorsPage() {
     togglePauseMonitor,
   ]);
 
-  const downCount = monitors.filter(
+  const downMonitors = filteredMonitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
-  ).length;
-  const degradedCount = monitors.filter(
+  );
+  const degradedCount = filteredMonitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DEGRADED',
   ).length;
-  const issueCount = downCount + degradedCount;
-  const pausedCount = monitors.filter(
+  const issueCount = downMonitors.length + degradedCount;
+  const pausedCount = filteredMonitors.filter(
     (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
   ).length;
+  const primaryDownMonitor = downMonitors[0] ?? null;
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Spacious Page Header */}
+        {/* Page Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
-          <div>
-            <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
-              Monitors
-            </h1>
-            <p className="mt-0.5 text-[13px] text-[#8A8F98]">
-              {monitors.length} total
-              {downCount > 0 ? ` · ${downCount} down` : ''}
-              {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
-            </p>
+          <div className="flex items-center gap-3">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+                  {selectedProjectFilter ?? 'Monitors'}
+                </h1>
+                {selectedProjectFilter !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProjectFilter(null)}
+                    className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+                  >
+                    <span>All projects</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+              <p className="mt-0.5 text-[13px] text-[#8A8F98]">
+                {filteredMonitors.length} monitored endpoints
+                {downMonitors.length > 0
+                  ? ` · ${downMonitors.length} down`
+                  : ''}
+                {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -201,15 +289,15 @@ export function MonitorsPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter monitors... (/)"
-                className="h-9 w-[230px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-3 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
+                placeholder="Filter endpoints or projects... (/)"
+                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-3 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
               />
             </div>
 
             <button
               type="button"
-              onClick={openNewMonitorForm}
-              className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
+              onClick={() => openNewMonitorForm()}
+              className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               <span>New monitor</span>
@@ -217,12 +305,37 @@ export function MonitorsPage() {
           </div>
         </div>
 
-        {/* Clean Filter Tabs + Column Labels */}
+        {/* Conditional Triage Callout: Only visible when an active outage exists */}
+        {primaryDownMonitor !== null &&
+        selectedMonitorKey !== primaryDownMonitor.key ? (
+          <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#141518]/90 px-6 py-2.5 text-[13px]">
+            <div className="flex min-w-0 items-center gap-3">
+              <StatusDot state="DOWN" pulse />
+              <span className="font-medium text-[#EDEDEF]">
+                {primaryDownMonitor.project} · {primaryDownMonitor.name}
+              </span>
+              <span className="truncate text-[#8A8F98]">
+                {primaryDownMonitor.lastDiagnostic ??
+                  'Endpoint is not responding'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedMonitorKey(primaryDownMonitor.key)}
+              className="ml-4 inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-[#EDEDEF] hover:underline"
+            >
+              <span>Inspect</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+
+        {/* Filter Tabs + Grouping Switcher */}
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
           <div className="flex items-center gap-1.5">
             {(
               [
-                { id: 'all', label: 'All', count: monitors.length },
+                { id: 'all', label: 'All', count: filteredMonitors.length },
                 { id: 'issues', label: 'Issues', count: issueCount },
                 { id: 'paused', label: 'Paused', count: pausedCount },
               ] as const
@@ -245,9 +358,35 @@ export function MonitorsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-6 text-[12px] text-[#62666D]">
-            <span className="hidden md:inline">30d availability</span>
-            <span className="w-[64px] text-right">Latency</span>
+          <div className="flex items-center gap-5">
+            <div className="flex items-center gap-1 rounded-[5px] border border-white/[0.06] bg-[#08090A] p-0.5 text-[12px]">
+              {(
+                [
+                  { id: 'project', label: 'By project' },
+                  { id: 'layer', label: 'By layer' },
+                  { id: 'flat', label: 'Flat' },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setGroupingMode(mode.id)}
+                  className={`rounded-[4px] px-2 py-0.5 font-medium transition-colors ${
+                    groupingMode === mode.id
+                      ? 'bg-[#141518] text-[#EDEDEF]'
+                      : 'text-[#62666D] hover:text-[#8A8F98]'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
+              <span>30d availability</span>
+              <span className="w-[60px] text-right">Latency</span>
+              <span className="w-4" />
+            </div>
           </div>
         </div>
 
@@ -258,7 +397,7 @@ export function MonitorsPage() {
               {SKELETON_ROW_KEYS.map((rowKey) => (
                 <div
                   key={rowKey}
-                  className="flex h-[46px] items-center justify-between border-b border-white/[0.06] px-6"
+                  className="flex h-[46px] items-center justify-between border-b border-white/[0.05] px-6"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
@@ -293,7 +432,7 @@ export function MonitorsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={openNewMonitorForm}
+                  onClick={() => openNewMonitorForm()}
                   className="h-9 rounded-[6px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A]"
                 >
                   New monitor
@@ -303,12 +442,13 @@ export function MonitorsPage() {
           ) : filteredMonitors.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <div className="text-[14px] text-[#8A8F98]">
-                No monitors match the current filter.
+                No endpoints match the current filter.
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setHealthFilter('all');
+                  setSelectedProjectFilter(null);
                   setQuery('');
                 }}
                 className="h-8 rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3.5 text-[13px] text-[#EDEDEF]"
@@ -316,7 +456,7 @@ export function MonitorsPage() {
                 Clear filters
               </button>
             </div>
-          ) : (
+          ) : groupingMode === 'flat' ? (
             <div role="listbox" aria-label="Monitors list">
               {filteredMonitors.map((monitor) => (
                 <MonitorRow
@@ -324,6 +464,7 @@ export function MonitorsPage() {
                   monitor={monitor}
                   isSelected={monitor.key === selectedMonitorKey}
                   isFlashed={flashedKeys.has(monitor.key)}
+                  showProjectBadge
                   onSelect={(key) =>
                     setSelectedMonitorKey(
                       key === selectedMonitorKey ? null : key,
@@ -332,11 +473,81 @@ export function MonitorsPage() {
                 />
               ))}
             </div>
+          ) : (
+            <div role="listbox" aria-label="Grouped monitors list">
+              {groupedSections.map((section) => {
+                const isCollapsed = collapsedSections.has(section.sectionName);
+                return (
+                  <div key={section.sectionName}>
+                    {/* Collapsible Project / Layer Header */}
+                    <div className="group flex h-10 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/75 px-6">
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(section.sectionName)}
+                        className="flex flex-1 items-center gap-2.5 text-left"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="h-4 w-4 text-[#62666D]" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-[#62666D]" />
+                        )}
+                        <StatusDot state={section.state} />
+                        <span className="text-[13.5px] font-semibold text-[#EDEDEF]">
+                          {section.sectionName}
+                        </span>
+                        <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                          {section.items.length}{' '}
+                          {section.items.length === 1
+                            ? 'endpoint'
+                            : 'endpoints'}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-4">
+                        {groupingMode === 'project' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openNewMonitorForm(section.sectionName)
+                            }
+                            className="inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/[0.05] hover:text-[#EDEDEF]"
+                          >
+                            <Plus className="h-3 w-3" />
+                            <span>Add path</span>
+                          </button>
+                        ) : null}
+
+                        <span className="font-mono-tabular text-[12.5px] text-[#8A8F98]">
+                          {formatUptimePct(section.sectionUptimePct)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {!isCollapsed
+                      ? section.items.map((monitor) => (
+                          <MonitorRow
+                            key={monitor.key}
+                            monitor={monitor}
+                            isSelected={monitor.key === selectedMonitorKey}
+                            isFlashed={flashedKeys.has(monitor.key)}
+                            showProjectBadge={groupingMode !== 'project'}
+                            onSelect={(key) =>
+                              setSelectedMonitorKey(
+                                key === selectedMonitorKey ? null : key,
+                              )
+                            }
+                          />
+                        ))
+                      : null}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
 
-      {/* Right-Side Inspector Drawer (only open when a monitor is selected) */}
+      {/* Right-Side Inspector Drawer */}
       {selectedMonitor !== null ? (
         <MonitorInspector
           monitor={selectedMonitor}

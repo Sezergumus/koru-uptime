@@ -15,7 +15,7 @@ const BAR_COLOR_MAP: Record<
   ReturnType<typeof classifyDailyBucketState>,
   string
 > = {
-  UP: 'bg-white/[0.16]',
+  UP: 'bg-white/[0.15]',
   DEGRADED: 'bg-[#F59E0B]',
   DOWN: 'bg-[#EF4444]',
   MAINTENANCE: 'bg-[#6366F1]/70',
@@ -37,10 +37,12 @@ export function MicroUptimeBar(props: {
       >
         {recent.map((bucket) => {
           const state = classifyDailyBucketState(bucket);
+          const pct = computeBucketUptimePct(bucket.seconds);
           return (
             <span
               key={bucket.bucketStart}
-              className={`h-3.5 w-[2.5px] rounded-[1px] ${BAR_COLOR_MAP[state]}`}
+              title={`${formatUtcDateShort(bucket.bucketStart)} · ${formatUptimePct(pct)}`}
+              className={`h-3.5 w-[2.5px] rounded-[1px] transition-opacity ${BAR_COLOR_MAP[state]} hover:opacity-100`}
             />
           );
         })}

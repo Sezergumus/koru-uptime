@@ -1,5 +1,6 @@
-// Renders a clean 46px single-line monitor row with quiet grayscale typography and a single semantic status dot.
-import { formatLatencyMs, formatMonitorTarget } from './formatters.ts';
+// Renders a clean 46px monitor endpoint row with aligned columns and clean path formatting.
+import { ChevronRight } from 'lucide-react';
+import { formatCleanTarget, formatLatencyMs } from './formatters.ts';
 import { resolveVisualState, StatusDot } from './status-dot.tsx';
 import type { ClientMonitor } from './types.ts';
 import { MicroUptimeBar } from './uptime-bar.tsx';
@@ -8,11 +9,14 @@ export function MonitorRow(props: {
   readonly monitor: ClientMonitor;
   readonly isSelected: boolean;
   readonly isFlashed: boolean;
+  readonly showProjectBadge?: boolean;
   readonly onSelect: (key: string) => void;
 }) {
   const { monitor } = props;
   const visualState = resolveVisualState(monitor.health, monitor.mode);
-  const targetText = formatMonitorTarget(monitor.config);
+  const cleanTarget = formatCleanTarget(monitor.config);
+  const protocolLabel =
+    monitor.config.type === 'HEARTBEAT' ? 'CRON' : monitor.config.type;
 
   return (
     <div
@@ -26,38 +30,53 @@ export function MonitorRow(props: {
           props.onSelect(monitor.key);
         }
       }}
-      className={`flex h-[46px] cursor-pointer items-center justify-between border-b border-white/[0.06] px-6 transition-colors duration-150 select-none ${
+      className={`group flex h-[46px] cursor-pointer items-center justify-between border-b border-white/[0.05] px-6 transition-colors duration-150 select-none ${
         props.isSelected
           ? 'bg-[#141518] text-[#EDEDEF]'
           : 'bg-transparent hover:bg-[#141518]/65'
       } ${props.isFlashed ? 'animate-check-flash' : ''}`}
     >
-      {/* Left: Status Dot + Monitor Name + Quiet Target */}
+      {/* Left: Status Dot + Endpoint Name + Aligned Protocol + Clean Path */}
       <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-6">
         <StatusDot state={visualState} pulse={visualState === 'DOWN'} />
 
-        <span className="w-[230px] shrink-0 truncate text-[14px] font-medium text-[#EDEDEF]">
-          {monitor.name}
+        <div className="flex w-[250px] shrink-0 items-center gap-2">
+          <span className="truncate text-[14px] font-medium text-[#EDEDEF]">
+            {monitor.name}
+          </span>
+        </div>
+
+        <span className="w-[46px] shrink-0 font-mono-tabular text-[11.5px] font-medium text-[#62666D]">
+          {protocolLabel}
         </span>
 
-        <div className="min-w-0 flex-1 truncate text-[13px] text-[#8A8F98]">
-          <span className="font-mono-tabular text-[12px] text-[#62666D]">
-            {monitor.config.type}
-          </span>
-          <span className="mx-2 text-[#62666D]">·</span>
-          <span className="font-mono-tabular">{targetText}</span>
+        <div className="min-w-0 flex-1 truncate font-mono-tabular text-[13px] text-[#8A8F98]">
+          <span>{cleanTarget}</span>
+          {props.showProjectBadge ? (
+            <span className="ml-2.5 font-sans text-[12px] text-[#62666D]">
+              · {monitor.project}
+            </span>
+          ) : null}
         </div>
       </div>
 
-      {/* Right: Calm 30d Bar + Tabular Latency */}
-      <div className="flex shrink-0 items-center gap-6">
+      {/* Right: Calm 30d Bar + Tabular Latency + Hover Chevron */}
+      <div className="flex shrink-0 items-center gap-5">
         <div className="hidden md:block">
           <MicroUptimeBar buckets={monitor.dailyRollups} />
         </div>
 
-        <span className="w-[64px] text-right font-mono-tabular text-[13px] text-[#8A8F98]">
+        <span className="w-[60px] text-right font-mono-tabular text-[13px] text-[#8A8F98]">
           {formatLatencyMs(monitor.latestLatencyMs)}
         </span>
+
+        <ChevronRight
+          className={`h-4 w-4 text-[#62666D] transition-opacity ${
+            props.isSelected
+              ? 'opacity-100 text-[#EDEDEF]'
+              : 'opacity-0 group-hover:opacity-100'
+          }`}
+        />
       </div>
     </div>
   );
