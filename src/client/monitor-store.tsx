@@ -17,6 +17,7 @@ import {
   INITIAL_OUTBOX,
   MOCK_NOW_EPOCH,
 } from './mock-data.ts';
+import { playOutageChime, playRecoveryChime } from './sound-alerts.ts';
 import type {
   ClientCheckSample,
   ClientIncident,
@@ -42,6 +43,14 @@ export type MonitorFormDraft = {
 
 export type DensityMode = 'comfortable' | 'compact';
 
+export type ProbeTickerItem = {
+  readonly monitorKey: string;
+  readonly name: string;
+  readonly latencyMs: number;
+  readonly status: 'UP' | 'DEGRADED' | 'DOWN';
+  readonly timestamp: number;
+};
+
 export type ToastItem = {
   readonly id: number;
   readonly kind: 'info' | 'warning' | 'error';
@@ -60,6 +69,8 @@ type MonitorStoreValue = {
   readonly liveStreamEnabled: boolean;
   readonly demoMode: boolean;
   readonly densityMode: DensityMode;
+  readonly soundAlertsEnabled: boolean;
+  readonly lastProbeTicker: ProbeTickerItem | null;
   readonly selectedProjectFilter: string | null;
   readonly defaultProjectForNew: string | null;
   readonly selectedMonitorKey: string | null;
@@ -72,6 +83,7 @@ type MonitorStoreValue = {
   readonly flashedKeys: ReadonlySet<string>;
   readonly toasts: readonly ToastItem[];
   readonly setDensityMode: (mode: DensityMode) => void;
+  readonly setSoundAlertsEnabled: (enabled: boolean) => void;
   readonly toggleSelectMonitorKey: (key: string) => void;
   readonly selectAllMonitorKeys: (keys: readonly string[]) => void;
   readonly clearMonitorSelection: () => void;
@@ -125,6 +137,9 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [demoMode, setDemoMode] = useState<boolean>(false);
   const [densityMode, setDensityMode] = useState<DensityMode>('comfortable');
+  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(false);
+  const [lastProbeTicker, setLastProbeTicker] =
+    useState<ProbeTickerItem | null>(null);
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<
     string | null
   >(null);
@@ -195,6 +210,39 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       });
     }, 700);
   }, []);
+
+  useEffect(() => {
+    if (!liveStreamEnabled || monitors.length === 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const active = monitors.filter(
+        (m) => m.mode === 'ACTIVE' && m.health !== 'DOWN',
+      );
+      if (active.length === 0) {
+        return;
+      }
+      const random = active[Math.floor(Math.random() * active.length)];
+      if (!random) {
+        return;
+      }
+      const base = random.latestLatencyMs ?? 24;
+      const jitter = (Math.random() - 0.48) * (base * 0.12);
+      const latency = Math.max(1, Math.round((base + jitter) * 10) / 10);
+
+      setLastProbeTicker({
+        monitorKey: random.key,
+        name: random.name,
+        latencyMs: latency,
+        status: random.health === 'DEGRADED' ? 'DEGRADED' : 'UP',
+        timestamp: Date.now(),
+      });
+
+      flashMonitorRow(random.key);
+    }, 4500);
+
+    return () => clearInterval(timer);
+  }, [flashMonitorRow, liveStreamEnabled, monitors]);
 
   const setDatasetPreset = useCallback(
     (preset: DatasetPreset) => {
@@ -653,6 +701,14 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         }),
       );
 
+      if (soundAlertsEnabled) {
+        if (isRecovering) {
+          playRecoveryChime();
+        } else {
+          playOutageChime();
+        }
+      }
+
       if (isRecovering) {
         setIncidents((prev) =>
           prev.map((inc) =>
@@ -735,7 +791,14 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       }
       flashMonitorRow(key);
     },
-    [flashMonitorRow, incidents.length, monitors, notify, nowEpoch],
+    [
+      flashMonitorRow,
+      incidents.length,
+      monitors,
+      notify,
+      nowEpoch,
+      soundAlertsEnabled,
+    ],
   );
 
   const openNewMonitorForm = useCallback(
@@ -1000,6 +1063,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       liveStreamEnabled,
       demoMode,
       densityMode,
+      soundAlertsEnabled,
+      lastProbeTicker,
       selectedProjectFilter,
       defaultProjectForNew,
       selectedMonitorKey,
@@ -1012,6 +1077,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       flashedKeys,
       toasts,
       setDensityMode,
+      setSoundAlertsEnabled,
       toggleSelectMonitorKey,
       selectAllMonitorKeys,
       clearMonitorSelection,
@@ -1054,6 +1120,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isCommandPaletteOpen,
       isNewMonitorOpen,
       isShortcutsOpen,
+      lastProbeTicker,
       liveStreamEnabled,
       monitors,
       notify,
@@ -1071,6 +1138,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       selectedProjectFilter,
       setDatasetPreset,
       simulateOutageTransition,
+      soundAlertsEnabled,
       telemetry,
       toasts,
       toggleBatchPause,

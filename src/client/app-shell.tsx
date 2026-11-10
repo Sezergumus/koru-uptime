@@ -10,6 +10,8 @@ import {
   Play,
   Plus,
   Settings,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
@@ -25,6 +27,9 @@ export function AppShell(props: { readonly children: ReactNode }) {
     incidents,
     telemetry,
     selectedProjectFilter,
+    liveStreamEnabled,
+    soundAlertsEnabled,
+    lastProbeTicker,
     isCommandPaletteOpen,
     isShortcutsOpen,
     isNewMonitorOpen,
@@ -32,6 +37,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
     setSelectedProjectFilter,
     setCommandPaletteOpen,
     setShortcutsOpen,
+    setSoundAlertsEnabled,
     openNewMonitorForm,
     runCheckNow,
     pushToast,
@@ -41,7 +47,23 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const location = useLocation();
   const gChordActiveRef = useRef(false);
   const gChordTimerRef = useRef<number | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const el = workspaceRef.current;
+      if (!el) {
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
+      el.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
 
   const downCount = monitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
@@ -228,10 +250,38 @@ export function AppShell(props: { readonly children: ReactNode }) {
             <span className="text-[15px] font-semibold tracking-tight text-[#EDEDEF]">
               Koru
             </span>
+            {liveStreamEnabled ? (
+              <span
+                title="Live SSE stream connected"
+                className="flex h-2 w-2 rounded-full bg-emerald-400 animate-radar-pulse"
+              />
+            ) : null}
           </div>
-          <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
-            v0.1.0
-          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSoundAlertsEnabled(!soundAlertsEnabled)}
+              title={
+                soundAlertsEnabled
+                  ? 'Sound alerts enabled (click to mute)'
+                  : 'Sound alerts muted (click to enable)'
+              }
+              className={`inline-flex h-6 w-6 items-center justify-center rounded text-[11px] transition-colors ${
+                soundAlertsEnabled
+                  ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+                  : 'text-[#62666D] hover:bg-white/[0.04] hover:text-[#8A8F98]'
+              }`}
+            >
+              {soundAlertsEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+            </button>
+            <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
+              v0.1.0
+            </span>
+          </div>
         </div>
 
         <div className="mt-2 mb-3 px-0.5">
@@ -388,8 +438,8 @@ export function AppShell(props: { readonly children: ReactNode }) {
           </div>
         </div>
 
-        {/* Mini System Summary Widget */}
-        <div className="mx-0.5 mb-2.5 rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-2.5 space-y-1.5">
+        {/* Mini System Summary Widget + Live Telemetry Ticker */}
+        <div className="mx-0.5 mb-2.5 rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-2.5 space-y-2">
           <div className="flex items-center justify-between text-[11.5px]">
             <span className="font-medium text-[#8A8F98]">90d Availability</span>
             <span className="font-mono-tabular font-medium text-[#EDEDEF]">
@@ -403,6 +453,26 @@ export function AppShell(props: { readonly children: ReactNode }) {
             </span>
             <span>{telemetry.rssMb.toFixed(0)} MB</span>
           </div>
+
+          {lastProbeTicker ? (
+            <div className="flex items-center gap-1.5 border-t border-white/[0.04] pt-1.5 font-mono text-[10.5px]">
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  lastProbeTicker.status === 'DOWN'
+                    ? 'bg-rose-500'
+                    : lastProbeTicker.status === 'DEGRADED'
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                }`}
+              />
+              <span className="truncate text-[#EDEDEF] max-w-[120px]">
+                {lastProbeTicker.name}
+              </span>
+              <span className="ml-auto font-mono-tabular text-emerald-400">
+                {lastProbeTicker.latencyMs}ms
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* Footer */}
@@ -423,9 +493,12 @@ export function AppShell(props: { readonly children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Inset Rounded Workspace Surface */}
+      {/* Inset Rounded Workspace Surface with Interactive Spotlight */}
       <div className="flex min-w-0 flex-1 py-2 pr-2">
-        <div className="workspace-inset flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]">
+        <div
+          ref={workspaceRef}
+          className="workspace-inset spotlight-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]"
+        >
           <main className="flex min-h-0 flex-1 overflow-hidden">
             {props.children}
           </main>
