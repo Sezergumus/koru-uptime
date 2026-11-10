@@ -1,0 +1,626 @@
+// Renders the slide-over form for creating or editing a UI-owned monitor with live koru.yml preview.
+import { X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CopyButton } from './copy-button.tsx';
+import { toKoruYamlSnippet } from './formatters.ts';
+import { INITIAL_MONITORS } from './mock-data.ts';
+import { type MonitorFormDraft, useMonitorStore } from './monitor-store.tsx';
+import type { ClientMonitorConfig, ClientProtocol } from './types.ts';
+
+export function MonitorFormDrawer() {
+  const { isNewMonitorOpen, editingMonitor, closeMonitorForm, saveMonitor } =
+    useMonitorStore();
+
+  const isOpen = isNewMonitorOpen || editingMonitor !== null;
+
+  const [key, setKey] = useState('');
+  const [name, setName] = useState('');
+  const [group, setGroup] = useState('Core API');
+  const [protocol, setProtocol] = useState<ClientProtocol>('HTTP');
+  const [url, setUrl] = useState('https://api.internal.acme.dev/healthz');
+  const [expectedStatus, setExpectedStatus] = useState('200');
+  const [contains, setContains] = useState('ok');
+  const [host, setHost] = useState('10.0.14.25');
+  const [port, setPort] = useState('5432');
+  const [dnsRecord, setDnsRecord] = useState<'A' | 'AAAA'>('A');
+  const [expectedAddress, setExpectedAddress] = useState('198.51.100.42');
+  const [dnsServer, setDnsServer] = useState('1.1.1.1:53');
+  const [warnDays, setWarnDays] = useState('14');
+  const [expectedEverySeconds, setExpectedEverySeconds] = useState('3600');
+  const [graceSeconds, setGraceSeconds] = useState('300');
+  const [intervalSeconds, setIntervalSeconds] = useState('60');
+  const [timeoutMs, setTimeoutMs] = useState('10000');
+  const [failureThreshold, setFailureThreshold] = useState('3');
+  const [recoveryThreshold, setRecoveryThreshold] = useState('2');
+  const [publishedOnStatusPage, setPublishedOnStatusPage] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (editingMonitor) {
+      setKey(editingMonitor.key);
+      setName(editingMonitor.name);
+      setGroup(editingMonitor.group);
+      setProtocol(editingMonitor.config.type);
+      setIntervalSeconds(String(editingMonitor.intervalSeconds));
+      setFailureThreshold(String(editingMonitor.failureThreshold));
+      setRecoveryThreshold(String(editingMonitor.recoveryThreshold));
+      setPublishedOnStatusPage(editingMonitor.publishedOnStatusPage);
+
+      switch (editingMonitor.config.type) {
+        case 'HTTP':
+          setUrl(editingMonitor.config.url);
+          setExpectedStatus(
+            editingMonitor.config.expectedStatus !== undefined
+              ? String(editingMonitor.config.expectedStatus)
+              : '',
+          );
+          setContains(editingMonitor.config.contains ?? '');
+          setTimeoutMs(String(editingMonitor.config.timeoutMs));
+          break;
+        case 'TCP':
+          setHost(editingMonitor.config.host);
+          setPort(String(editingMonitor.config.port));
+          setTimeoutMs(String(editingMonitor.config.timeoutMs));
+          break;
+        case 'DNS':
+          setHost(editingMonitor.config.host);
+          setDnsRecord(editingMonitor.config.record);
+          setExpectedAddress(editingMonitor.config.expectedAddress ?? '');
+          setDnsServer(editingMonitor.config.server ?? '');
+          setTimeoutMs(String(editingMonitor.config.timeoutMs));
+          break;
+        case 'SSL':
+          setHost(editingMonitor.config.host);
+          setPort(String(editingMonitor.config.port));
+          setWarnDays(String(editingMonitor.config.warnDays));
+          setTimeoutMs(String(editingMonitor.config.timeoutMs));
+          break;
+        case 'HEARTBEAT':
+          setExpectedEverySeconds(
+            String(editingMonitor.config.expectedEverySeconds),
+          );
+          setGraceSeconds(String(editingMonitor.config.graceSeconds));
+          break;
+      }
+      setFormError(null);
+    } else if (isNewMonitorOpen) {
+      setKey('payments-ledger-api');
+      setName('Payments Ledger API');
+      setGroup('Core API');
+      setProtocol('HTTP');
+      setUrl('https://payments.internal.acme.dev/healthz');
+      setExpectedStatus('200');
+      setContains('"status":"ready"');
+      setHost('10.0.14.25');
+      setPort('5432');
+      setDnsRecord('A');
+      setExpectedAddress('198.51.100.42');
+      setDnsServer('1.1.1.1:53');
+      setWarnDays('14');
+      setExpectedEverySeconds('3600');
+      setGraceSeconds('300');
+      setIntervalSeconds('60');
+      setTimeoutMs('10000');
+      setFailureThreshold('3');
+      setRecoveryThreshold('2');
+      setPublishedOnStatusPage(true);
+      setFormError(null);
+    }
+  }, [editingMonitor, isNewMonitorOpen]);
+
+  const builtConfig = useMemo<ClientMonitorConfig>(() => {
+    const parsedTimeout = Math.max(
+      100,
+      Number.parseInt(timeoutMs, 10) || 10000,
+    );
+    switch (protocol) {
+      case 'HTTP': {
+        const parsedStatus = Number.parseInt(expectedStatus, 10);
+        return {
+          type: 'HTTP',
+          url: url.trim() || 'https://example.com/health',
+          timeoutMs: parsedTimeout,
+          ...(Number.isFinite(parsedStatus)
+            ? { expectedStatus: parsedStatus }
+            : {}),
+          ...(contains.trim().length > 0 ? { contains: contains.trim() } : {}),
+        };
+      }
+      case 'TCP':
+        return {
+          type: 'TCP',
+          host: host.trim() || '127.0.0.1',
+          port: Math.max(1, Number.parseInt(port, 10) || 5432),
+          timeoutMs: parsedTimeout,
+        };
+      case 'DNS':
+        return {
+          type: 'DNS',
+          host: host.trim() || 'example.com',
+          record: dnsRecord,
+          timeoutMs: parsedTimeout,
+          ...(expectedAddress.trim().length > 0
+            ? { expectedAddress: expectedAddress.trim() }
+            : {}),
+          ...(dnsServer.trim().length > 0 ? { server: dnsServer.trim() } : {}),
+        };
+      case 'SSL':
+        return {
+          type: 'SSL',
+          host: host.trim() || 'example.com',
+          port: Math.max(1, Number.parseInt(port, 10) || 443),
+          warnDays: Math.max(1, Number.parseInt(warnDays, 10) || 14),
+          timeoutMs: parsedTimeout,
+        };
+      case 'HEARTBEAT':
+        return {
+          type: 'HEARTBEAT',
+          expectedEverySeconds: Math.max(
+            10,
+            Number.parseInt(expectedEverySeconds, 10) || 3600,
+          ),
+          graceSeconds: Math.max(5, Number.parseInt(graceSeconds, 10) || 300),
+          tokenPreview:
+            editingMonitor?.config.type === 'HEARTBEAT'
+              ? editingMonitor.config.tokenPreview
+              : 'hb_live_7d4e9a1c8b2f',
+        };
+    }
+  }, [
+    contains,
+    dnsRecord,
+    dnsServer,
+    editingMonitor,
+    expectedAddress,
+    expectedEverySeconds,
+    expectedStatus,
+    graceSeconds,
+    host,
+    port,
+    protocol,
+    timeoutMs,
+    url,
+    warnDays,
+  ]);
+
+  const yamlPreview = useMemo(() => {
+    const base = INITIAL_MONITORS[0];
+    if (!base) {
+      return '';
+    }
+    return toKoruYamlSnippet({
+      ...base,
+      key: key.trim() || 'new-monitor',
+      name: name.trim() || 'New Monitor',
+      config: builtConfig,
+      intervalSeconds: Math.max(5, Number.parseInt(intervalSeconds, 10) || 60),
+      failureThreshold: Math.max(1, Number.parseInt(failureThreshold, 10) || 3),
+      recoveryThreshold: Math.max(
+        1,
+        Number.parseInt(recoveryThreshold, 10) || 2,
+      ),
+    });
+  }, [
+    builtConfig,
+    failureThreshold,
+    intervalSeconds,
+    key,
+    name,
+    recoveryThreshold,
+  ]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const draft: MonitorFormDraft = {
+      key,
+      name,
+      group,
+      config: builtConfig,
+      intervalSeconds: Math.max(1, Number.parseInt(intervalSeconds, 10) || 60),
+      failureThreshold: Math.max(1, Number.parseInt(failureThreshold, 10) || 3),
+      recoveryThreshold: Math.max(
+        1,
+        Number.parseInt(recoveryThreshold, 10) || 2,
+      ),
+      publishedOnStatusPage,
+    };
+    const outcome = saveMonitor(draft, editingMonitor?.key);
+    if (!outcome.ok) {
+      setFormError(outcome.error ?? 'Invalid monitor configuration.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-[1px]">
+      <div className="flex h-full w-full max-w-[520px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]">
+        <div className="flex h-12 items-center justify-between border-b border-white/[0.06] px-4">
+          <div>
+            <h2 className="text-[13.5px] font-semibold text-[#EDEDEF]">
+              {editingMonitor
+                ? `Edit monitor · ${editingMonitor.key}`
+                : 'New monitor'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={closeMonitorForm}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto p-4 space-y-4"
+        >
+          {formError !== null ? (
+            <div className="rounded-[4px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-2.5 font-mono-tabular text-[11.5px] text-[#EF4444]">
+              {formError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[#8A8F98]">
+                Stable key (ASCII)
+              </span>
+              <input
+                type="text"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                required
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[#8A8F98]">
+                Display name
+              </span>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[#8A8F98]">
+                Protocol type
+              </span>
+              <select
+                value={protocol}
+                onChange={(e) => setProtocol(e.target.value as ClientProtocol)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+              >
+                <option value="HTTP">HTTP / HTTPS</option>
+                <option value="TCP">TCP Socket</option>
+                <option value="DNS">DNS Record (A / AAAA)</option>
+                <option value="SSL">SSL / TLS Certificate</option>
+                <option value="HEARTBEAT">Cron Heartbeat</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[#8A8F98]">
+                Service group
+              </span>
+              <input
+                type="text"
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Protocol-specific fields */}
+          {protocol === 'HTTP' ? (
+            <div className="space-y-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Target URL (redirects are not followed automatically)
+                </span>
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  required
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Expected HTTP status
+                  </span>
+                  <input
+                    type="number"
+                    min={100}
+                    max={599}
+                    value={expectedStatus}
+                    onChange={(e) => setExpectedStatus(e.target.value)}
+                    placeholder="200..299 default"
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Body contains (UTF-8, ≤ 1 MiB)
+                  </span>
+                  <input
+                    type="text"
+                    value={contains}
+                    onChange={(e) => setContains(e.target.value)}
+                    placeholder="Optional substring"
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : null}
+
+          {protocol === 'TCP' ? (
+            <div className="grid grid-cols-3 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
+              <label className="col-span-2 space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Host / IP (brackets for IPv6)
+                </span>
+                <input
+                  type="text"
+                  value={host}
+                  onChange={(e) => setHost(e.target.value)}
+                  required
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Port
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                  required
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {protocol === 'DNS' ? (
+            <div className="space-y-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
+              <div className="grid grid-cols-3 gap-3">
+                <label className="col-span-2 space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Hostname
+                  </span>
+                  <input
+                    type="text"
+                    value={host}
+                    onChange={(e) => setHost(e.target.value)}
+                    required
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Record
+                  </span>
+                  <select
+                    value={dnsRecord}
+                    onChange={(e) =>
+                      setDnsRecord(e.target.value as 'A' | 'AAAA')
+                    }
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  >
+                    <option value="A">A</option>
+                    <option value="AAAA">AAAA</option>
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Expected address
+                  </span>
+                  <input
+                    type="text"
+                    value={expectedAddress}
+                    onChange={(e) => setExpectedAddress(e.target.value)}
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                    Resolver server
+                  </span>
+                  <input
+                    type="text"
+                    value={dnsServer}
+                    onChange={(e) => setDnsServer(e.target.value)}
+                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : null}
+
+          {protocol === 'SSL' ? (
+            <div className="grid grid-cols-3 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Host
+                </span>
+                <input
+                  type="text"
+                  value={host}
+                  onChange={(e) => setHost(e.target.value)}
+                  required
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Port
+                </span>
+                <input
+                  type="number"
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Warn days (DEGRADED)
+                </span>
+                <input
+                  type="number"
+                  value={warnDays}
+                  onChange={(e) => setWarnDays(e.target.value)}
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {protocol === 'HEARTBEAT' ? (
+            <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Expected every (seconds)
+                </span>
+                <input
+                  type="number"
+                  value={expectedEverySeconds}
+                  onChange={(e) => setExpectedEverySeconds(e.target.value)}
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-[#8A8F98]">
+                  Grace window (seconds)
+                </span>
+                <input
+                  type="number"
+                  value={graceSeconds}
+                  onChange={(e) => setGraceSeconds(e.target.value)}
+                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {/* Schedule & Anti-Flapping Thresholds */}
+          <div className="grid grid-cols-4 gap-2.5">
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#8A8F98]">Interval (s)</span>
+              <input
+                type="number"
+                min={5}
+                max={86400}
+                value={intervalSeconds}
+                onChange={(e) => setIntervalSeconds(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#8A8F98]">Timeout (ms)</span>
+              <input
+                type="number"
+                min={100}
+                max={300000}
+                disabled={protocol === 'HEARTBEAT'}
+                value={timeoutMs}
+                onChange={(e) => setTimeoutMs(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF] disabled:opacity-40"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#8A8F98]">Fail streak</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={failureThreshold}
+                onChange={(e) => setFailureThreshold(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#8A8F98]">Recover streak</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={recoveryThreshold}
+                onChange={(e) => setRecoveryThreshold(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+              />
+            </label>
+          </div>
+
+          <label className="flex items-center gap-2 text-[12px] text-[#8A8F98]">
+            <input
+              type="checkbox"
+              checked={publishedOnStatusPage}
+              onChange={(e) => setPublishedOnStatusPage(e.target.checked)}
+              className="rounded border-white/20 bg-[#08090A]"
+            />
+            <span>
+              Publish sanitized availability on public{' '}
+              <code className="font-mono-tabular text-[#EDEDEF]">/status</code>{' '}
+              page
+            </span>
+          </label>
+
+          {/* Live koru.yml snippet preview */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-[#8A8F98]">
+                Equivalent{' '}
+                <code className="font-mono-tabular text-[#EDEDEF]">
+                  koru.yml
+                </code>{' '}
+                entry
+              </span>
+              <CopyButton value={yamlPreview} label="Copy snippet" />
+            </div>
+            <pre className="overflow-x-auto rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3 font-mono-tabular text-[11px] leading-relaxed text-[#8A8F98]">
+              {yamlPreview}
+            </pre>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-white/[0.06] pt-3">
+            <button
+              type="button"
+              onClick={closeMonitorForm}
+              className="h-8 rounded-[4px] border border-white/[0.08] px-3 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-8 rounded-[4px] bg-[#EDEDEF] px-3.5 text-[12px] font-medium text-[#08090A] hover:opacity-90"
+            >
+              {editingMonitor ? 'Save changes' : 'Create monitor'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
