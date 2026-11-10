@@ -1,0 +1,413 @@
+// Renders the Cmd/Ctrl+K command palette for searching monitors, running probes, and switching views.
+import {
+  Activity,
+  AlertTriangle,
+  Copy,
+  Database,
+  Globe,
+  Pause,
+  Play,
+  Plus,
+  Radio,
+  Search,
+  Settings,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { toKoruYamlSnippet } from './formatters.ts';
+import { useMonitorStore } from './monitor-store.tsx';
+import { resolveVisualState, StatusDot } from './status-dot.tsx';
+
+type PaletteItem = {
+  readonly id: string;
+  readonly section: string;
+  readonly label: string;
+  readonly subtitle?: string;
+  readonly shortcut?: string;
+  readonly icon: React.ComponentType<{ className?: string }>;
+  readonly dotState?: ReturnType<typeof resolveVisualState>;
+  readonly onSelect: () => void;
+};
+
+export function CommandPalette() {
+  const {
+    monitors,
+    selectedMonitor,
+    isCommandPaletteOpen,
+    liveStreamEnabled,
+    demoMode,
+    setCommandPaletteOpen,
+    setSelectedMonitorKey,
+    openNewMonitorForm,
+    runCheckNow,
+    togglePauseMonitor,
+    toggleMaintenanceMonitor,
+    simulateOutageTransition,
+    setDatasetPreset,
+    setLiveStreamEnabled,
+    setDemoMode,
+  } = useMonitorStore();
+
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (isCommandPaletteOpen) {
+      setQuery('');
+      setActiveIndex(0);
+      window.setTimeout(() => inputRef.current?.focus(), 10);
+    }
+  }, [isCommandPaletteOpen]);
+
+  const items = useMemo<readonly PaletteItem[]>(() => {
+    const list: PaletteItem[] = [];
+
+    if (selectedMonitor) {
+      list.push(
+        {
+          id: `act-run-${selectedMonitor.key}`,
+          section: `Selected Monitor · ${selectedMonitor.name}`,
+          label: `Run check now on ${selectedMonitor.name}`,
+          subtitle: selectedMonitor.key,
+          shortcut: 'R',
+          icon: Play,
+          onSelect: () => {
+            runCheckNow(selectedMonitor.key);
+            setCommandPaletteOpen(false);
+          },
+        },
+        {
+          id: `act-pause-${selectedMonitor.key}`,
+          section: `Selected Monitor · ${selectedMonitor.name}`,
+          label:
+            selectedMonitor.mode === 'PAUSED'
+              ? `Resume ${selectedMonitor.name}`
+              : `Pause ${selectedMonitor.name}`,
+          subtitle:
+            selectedMonitor.source === 'yaml' ? 'koru.yml owned' : 'ui-owned',
+          shortcut: 'P',
+          icon: Pause,
+          onSelect: () => {
+            togglePauseMonitor(selectedMonitor.key);
+            setCommandPaletteOpen(false);
+          },
+        },
+        {
+          id: `act-maint-${selectedMonitor.key}`,
+          section: `Selected Monitor · ${selectedMonitor.name}`,
+          label:
+            selectedMonitor.mode === 'MAINTENANCE'
+              ? `Exit maintenance for ${selectedMonitor.name}`
+              : `Enter maintenance mode for ${selectedMonitor.name}`,
+          icon: Wrench,
+          onSelect: () => {
+            toggleMaintenanceMonitor(selectedMonitor.key);
+            setCommandPaletteOpen(false);
+          },
+        },
+        {
+          id: `act-sim-${selectedMonitor.key}`,
+          section: `Selected Monitor · ${selectedMonitor.name}`,
+          label:
+            selectedMonitor.health === 'DOWN'
+              ? `Simulate recovery (DOWN → UP) for ${selectedMonitor.name}`
+              : `Simulate confirmed outage (UP → DOWN) for ${selectedMonitor.name}`,
+          icon: Zap,
+          onSelect: () => {
+            simulateOutageTransition(selectedMonitor.key);
+            setCommandPaletteOpen(false);
+          },
+        },
+        {
+          id: `act-copy-yaml-${selectedMonitor.key}`,
+          section: `Selected Monitor · ${selectedMonitor.name}`,
+          label: `Copy koru.yml snippet for ${selectedMonitor.name}`,
+          icon: Copy,
+          onSelect: () => {
+            void navigator.clipboard?.writeText(
+              toKoruYamlSnippet(selectedMonitor),
+            );
+            setCommandPaletteOpen(false);
+          },
+        },
+      );
+    }
+
+    list.push(
+      {
+        id: 'nav-new-monitor',
+        section: 'Actions & Navigation',
+        label: 'Create new UI-owned monitor',
+        shortcut: 'N',
+        icon: Plus,
+        onSelect: () => {
+          setCommandPaletteOpen(false);
+          openNewMonitorForm();
+        },
+      },
+      {
+        id: 'nav-monitors',
+        section: 'Actions & Navigation',
+        label: 'Go to Monitors',
+        shortcut: 'G M',
+        icon: Activity,
+        onSelect: () => {
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'nav-incidents',
+        section: 'Actions & Navigation',
+        label: 'Go to Incidents',
+        shortcut: 'G I',
+        icon: AlertTriangle,
+        onSelect: () => {
+          navigate('/incidents');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'nav-settings',
+        section: 'Actions & Navigation',
+        label: 'Go to Settings & Engine Telemetry',
+        shortcut: 'G S',
+        icon: Settings,
+        onSelect: () => {
+          navigate('/settings');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'nav-public-status',
+        section: 'Actions & Navigation',
+        label: 'Go to Sanitized Public /status Page',
+        shortcut: 'G P',
+        icon: Globe,
+        onSelect: () => {
+          navigate('/status');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'env-toggle-sse',
+        section: 'Simulation & Datasets',
+        label: liveStreamEnabled
+          ? 'Pause simulated SSE check stream'
+          : 'Resume simulated SSE check stream',
+        icon: Radio,
+        onSelect: () => {
+          setLiveStreamEnabled(!liveStreamEnabled);
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'env-toggle-demo',
+        section: 'Simulation & Datasets',
+        label: demoMode
+          ? 'Disable DEMO_MODE (restore mutations)'
+          : 'Enable DEMO_MODE (reject mutations with 403)',
+        icon: Database,
+        onSelect: () => {
+          setDemoMode(!demoMode);
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'env-preset-default',
+        section: 'Simulation & Datasets',
+        label: 'Load Default Dataset (18 monitors)',
+        icon: Database,
+        onSelect: () => {
+          setDatasetPreset('default');
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'env-preset-220',
+        section: 'Simulation & Datasets',
+        label: 'Load Scale Dataset (220 monitors · 90d history)',
+        icon: Database,
+        onSelect: () => {
+          setDatasetPreset('scale-220');
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'env-preset-empty',
+        section: 'Simulation & Datasets',
+        label: 'Preview First-Run Empty State',
+        icon: Database,
+        onSelect: () => {
+          setDatasetPreset('empty');
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      },
+    );
+
+    for (const m of monitors.slice(0, 40)) {
+      list.push({
+        id: `mon-${m.key}`,
+        section: 'Monitors',
+        label: m.name,
+        subtitle: `${m.config.type} · ${m.key}`,
+        icon: Activity,
+        dotState: resolveVisualState(m.health, m.mode),
+        onSelect: () => {
+          setSelectedMonitorKey(m.key);
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      });
+    }
+
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      return list;
+    }
+    return list.filter((item) =>
+      `${item.label} ${item.subtitle ?? ''} ${item.section}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [
+    demoMode,
+    liveStreamEnabled,
+    monitors,
+    navigate,
+    openNewMonitorForm,
+    query,
+    runCheckNow,
+    selectedMonitor,
+    setCommandPaletteOpen,
+    setDatasetPreset,
+    setDemoMode,
+    setLiveStreamEnabled,
+    setSelectedMonitorKey,
+    simulateOutageTransition,
+    toggleMaintenanceMonitor,
+    togglePauseMonitor,
+  ]);
+
+  if (!isCommandPaletteOpen) {
+    return null;
+  }
+
+  const clampedIndex = Math.min(
+    Math.max(0, activeIndex),
+    Math.max(0, items.length - 1),
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
+      <button
+        type="button"
+        aria-label="Close command palette"
+        onClick={() => setCommandPaletteOpen(false)}
+        className="fixed inset-0 bg-black/65 backdrop-blur-[1px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="relative z-10 w-full max-w-[560px] overflow-hidden rounded-[6px] border border-white/[0.1] bg-[#0F1012] text-[#EDEDEF]"
+      >
+        <div className="flex h-11 items-center border-b border-white/[0.06] px-3.5">
+          <Search className="mr-2.5 h-4 w-4 text-[#62666D]" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setCommandPaletteOpen(false);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActiveIndex((prev) =>
+                  items.length === 0 ? 0 : (prev + 1) % items.length,
+                );
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActiveIndex((prev) =>
+                  items.length === 0
+                    ? 0
+                    : (prev - 1 + items.length) % items.length,
+                );
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const chosen = items[clampedIndex];
+                if (chosen) {
+                  chosen.onSelect();
+                }
+              }
+            }}
+            placeholder="Type a command or search monitors..."
+            className="h-full flex-1 bg-transparent text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:outline-none"
+          />
+          <kbd className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#62666D]">
+            ESC
+          </kbd>
+        </div>
+
+        <div className="max-h-[360px] overflow-y-auto p-1.5">
+          {items.length === 0 ? (
+            <div className="py-8 text-center text-[12px] text-[#62666D]">
+              No matching commands or monitors.
+            </div>
+          ) : (
+            items.map((item, idx) => {
+              const Icon = item.icon;
+              const isSelected = idx === clampedIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={item.onSelect}
+                  className={`flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 text-left text-[12.5px] transition-colors ${
+                    isSelected
+                      ? 'bg-[#141518] text-[#EDEDEF]'
+                      : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {item.dotState !== undefined ? (
+                      <StatusDot state={item.dotState} />
+                    ) : (
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-[#62666D]" />
+                    )}
+                    <span className="truncate font-medium text-[#EDEDEF]">
+                      {item.label}
+                    </span>
+                    {item.subtitle ? (
+                      <span className="truncate font-mono-tabular text-[11px] text-[#62666D]">
+                        {item.subtitle}
+                      </span>
+                    ) : null}
+                  </div>
+                  {item.shortcut ? (
+                    <kbd className="ml-2 shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#8A8F98]">
+                      {item.shortcut}
+                    </kbd>
+                  ) : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
