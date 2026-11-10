@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
+import { ErrorBudgetBar } from './error-budget-bar.tsx';
 import {
   computeTimeWeightedUptimePct,
   formatLatencyMs,
@@ -29,10 +30,11 @@ import { LatencyPercentileBar } from './latency-percentile-bar.tsx';
 import { LatencySparkline } from './latency-sparkline.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { resolveVisualState, StatusBadge, StatusDot } from './status-dot.tsx';
+import { TerminalProbeConsole } from './terminal-probe-console.tsx';
 import type { ClientMonitor } from './types.ts';
 import { DetailedUptimeBar } from './uptime-bar.tsx';
 
-type InspectorSection = 'overview' | 'config';
+type InspectorSection = 'overview' | 'terminal' | 'config';
 
 export function MonitorInspector(props: {
   readonly monitor: ClientMonitor;
@@ -176,12 +178,12 @@ export function MonitorInspector(props: {
           )}
         </div>
 
-        {/* 2-Way Segmented Control */}
-        <div className="grid grid-cols-2 rounded-[5px] border border-white/[0.06] bg-[#08090A] p-0.5">
+        {/* 3-Way Segmented Control */}
+        <div className="grid grid-cols-3 rounded-[5px] border border-white/[0.06] bg-[#08090A] p-0.5">
           <button
             type="button"
             onClick={() => setSection('overview')}
-            className={`h-7 rounded-[4px] text-[12.5px] font-medium transition-colors ${
+            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
               section === 'overview'
                 ? 'bg-[#141518] text-[#EDEDEF]'
                 : 'text-[#8A8F98] hover:text-[#EDEDEF]'
@@ -191,14 +193,25 @@ export function MonitorInspector(props: {
           </button>
           <button
             type="button"
+            onClick={() => setSection('terminal')}
+            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
+              section === 'terminal'
+                ? 'bg-[#141518] text-[#EDEDEF]'
+                : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+            }`}
+          >
+            Terminal / CLI
+          </button>
+          <button
+            type="button"
             onClick={() => setSection('config')}
-            className={`h-7 rounded-[4px] text-[12.5px] font-medium transition-colors ${
+            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
               section === 'config'
                 ? 'bg-[#141518] text-[#EDEDEF]'
                 : 'text-[#8A8F98] hover:text-[#EDEDEF]'
             }`}
           >
-            Configuration & CLI
+            Config & CLI
           </button>
         </div>
       </div>
@@ -258,6 +271,9 @@ export function MonitorInspector(props: {
               fallbackP95={monitor.hourlyP95Ms}
             />
 
+            {/* SLO Error Budget Burn Bar */}
+            <ErrorBudgetBar monitor={monitor} />
+
             {/* Recent Checks */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-[13px]">
@@ -307,6 +323,16 @@ export function MonitorInspector(props: {
               )}
             </div>
           </>
+        ) : section === 'terminal' ? (
+          <div className="space-y-4">
+            <TerminalProbeConsole monitor={monitor} />
+            <p className="text-[12px] leading-relaxed text-[#8A8F98]">
+              This probe console simulates execution of the Koru CLI engine
+              against this target. Probe outputs include low-level DNS
+              resolution, TCP handshake, TLS ALPN negotiation, and HTTP response
+              TTFB timings.
+            </p>
+          </div>
         ) : (
           <>
             {/* Metadata summary */}
