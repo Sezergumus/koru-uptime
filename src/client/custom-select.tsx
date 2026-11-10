@@ -56,7 +56,9 @@ export function CustomSelect<T extends string = string>(props: {
   }, [isOpen]);
 
   const heightClass =
-    props.size === 'sm' ? 'h-7 text-[12px]' : 'h-8.5 text-[12.5px]';
+    props.size === 'sm'
+      ? 'h-7 text-[12px] rounded-[5px] px-2.5'
+      : 'h-9 text-[13px] rounded-[6px] px-3';
 
   const handleCommitCustom = () => {
     const trimmed = customInput.trim();
@@ -78,7 +80,7 @@ export function CustomSelect<T extends string = string>(props: {
         aria-label={props.ariaLabel}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex w-full items-center justify-between gap-2 rounded-[5px] border border-white/[0.08] bg-[#08090A] px-2.5 text-left text-[#EDEDEF] transition-colors hover:border-white/[0.16] focus:border-white/25 focus:outline-none ${heightClass} ${
+        className={`flex w-full items-center justify-between gap-2 border border-white/[0.08] bg-[#08090A] text-left text-[#EDEDEF] transition-colors hover:border-white/[0.16] focus:border-white/25 focus:outline-none ${heightClass} ${
           props.mono ? 'font-mono-tabular' : ''
         }`}
       >
@@ -91,7 +93,7 @@ export function CustomSelect<T extends string = string>(props: {
       </button>
 
       {isOpen ? (
-        <div className="absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[300px] overflow-hidden rounded-[6px] border border-white/[0.1] bg-[#141518] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
+        <div className="absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[320px] overflow-hidden rounded-[6px] border border-white/[0.1] bg-[#141518] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
           <div className="max-h-[240px] overflow-y-auto space-y-0.5">
             {props.options.map((opt) => {
               const isSelected = opt.value === props.value;
@@ -103,7 +105,7 @@ export function CustomSelect<T extends string = string>(props: {
                     props.onChange(opt.value);
                     setIsOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-[4px] px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-[4px] px-2.5 py-1.5 text-left text-[13px] transition-colors ${
                     isSelected
                       ? 'bg-white/[0.08] font-medium text-[#EDEDEF]'
                       : 'text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF]'

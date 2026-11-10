@@ -300,11 +300,11 @@ export function MonitorFormDrawer() {
             ? `Edit monitor · ${editingMonitor.key}`
             : 'New monitor'
         }
-        className="relative z-10 flex h-full w-full max-w-[520px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]"
+        className="relative z-10 flex h-full w-full max-w-[540px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]"
       >
-        <div className="flex h-12 items-center justify-between border-b border-white/[0.06] px-4">
+        <div className="flex h-14 items-center justify-between border-b border-white/[0.06] px-5">
           <div>
-            <h2 className="text-[13.5px] font-semibold text-[#EDEDEF]">
+            <h2 className="text-[16px] font-semibold tracking-tight text-[#EDEDEF]">
               {editingMonitor
                 ? `Edit monitor · ${editingMonitor.key}`
                 : 'New monitor'}
@@ -313,7 +313,7 @@ export function MonitorFormDrawer() {
           <button
             type="button"
             onClick={closeMonitorForm}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -321,17 +321,17 @@ export function MonitorFormDrawer() {
 
         <form
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto p-4 space-y-4"
+          className="flex-1 overflow-y-auto p-5 space-y-4.5"
         >
           {formError !== null ? (
-            <div className="rounded-[4px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-2.5 font-mono-tabular text-[11.5px] text-[#EF4444]">
+            <div className="rounded-[6px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 font-mono-tabular text-[12.5px] text-[#EF4444]">
               {formError}
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[#8A8F98]">
+          <div className="grid grid-cols-2 gap-3.5">
+            <label className="space-y-1.5">
+              <span className="text-[12.5px] font-medium text-[#8A8F98]">
                 Stable key (ASCII)
               </span>
               <input
@@ -339,12 +339,12 @@ export function MonitorFormDrawer() {
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 required
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
               />
             </label>
 
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[#8A8F98]">
+            <label className="space-y-1.5">
+              <span className="text-[12.5px] font-medium text-[#8A8F98]">
                 Display name
               </span>
               <input
@@ -352,14 +352,14 @@ export function MonitorFormDrawer() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-3 text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
               />
             </label>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <span className="block text-[11px] font-medium text-[#8A8F98]">
+          <div className="grid grid-cols-3 gap-3.5">
+            <div className="space-y-1.5">
+              <span className="block text-[12.5px] font-medium text-[#8A8F98]">
                 Project
               </span>
               <CustomSelect
@@ -375,8 +375,8 @@ export function MonitorFormDrawer() {
               />
             </div>
 
-            <div className="space-y-1">
-              <span className="block text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-1.5">
+              <span className="block text-[12.5px] font-medium text-[#8A8F98]">
                 Protocol type
               </span>
               <CustomSelect<ClientProtocol>
@@ -387,8 +387,8 @@ export function MonitorFormDrawer() {
               />
             </div>
 
-            <div className="space-y-1">
-              <span className="block text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-1.5">
+              <span className="block text-[12.5px] font-medium text-[#8A8F98]">
                 Layer / Category
               </span>
               <CustomSelect
@@ -404,9 +404,9 @@ export function MonitorFormDrawer() {
 
           {/* Protocol-specific fields */}
           {protocol === 'HTTP' ? (
-            <div className="space-y-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
+              <label className="block space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Target URL (redirects are not followed automatically)
                 </span>
                 <input
@@ -414,12 +414,12 @@ export function MonitorFormDrawer() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   required
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+              <div className="grid grid-cols-2 gap-3.5">
+                <label className="space-y-1.5">
+                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
                     Expected HTTP status
                   </span>
                   <input
@@ -429,11 +429,11 @@ export function MonitorFormDrawer() {
                     value={expectedStatus}
                     onChange={(e) => setExpectedStatus(e.target.value)}
                     placeholder="200..299 default"
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                    className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                <label className="space-y-1.5">
+                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
                     Body contains (UTF-8, ≤ 1 MiB)
                   </span>
                   <input
@@ -441,7 +441,7 @@ export function MonitorFormDrawer() {
                     value={contains}
                     onChange={(e) => setContains(e.target.value)}
                     placeholder="Optional substring"
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                    className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
               </div>
@@ -449,9 +449,9 @@ export function MonitorFormDrawer() {
           ) : null}
 
           {protocol === 'TCP' ? (
-            <div className="grid grid-cols-3 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
-              <label className="col-span-2 space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="grid grid-cols-3 gap-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
+              <label className="col-span-2 space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Host / IP (brackets for IPv6)
                 </span>
                 <input
@@ -459,11 +459,11 @@ export function MonitorFormDrawer() {
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
                   required
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Port
                 </span>
                 <input
@@ -473,17 +473,17 @@ export function MonitorFormDrawer() {
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
                   required
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
             </div>
           ) : null}
 
           {protocol === 'DNS' ? (
-            <div className="space-y-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
-              <div className="grid grid-cols-3 gap-3">
-                <label className="col-span-2 space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
+              <div className="grid grid-cols-3 gap-3.5">
+                <label className="col-span-2 space-y-1.5">
+                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
                     Hostname
                   </span>
                   <input
@@ -491,11 +491,11 @@ export function MonitorFormDrawer() {
                     value={host}
                     onChange={(e) => setHost(e.target.value)}
                     required
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                    className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-medium text-[#8A8F98]">
+                <div className="space-y-1.5">
+                  <span className="block text-[12.5px] font-medium text-[#8A8F98]">
                     Record
                   </span>
                   <CustomSelect<'A' | 'AAAA'>
@@ -507,27 +507,27 @@ export function MonitorFormDrawer() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+              <div className="grid grid-cols-2 gap-3.5">
+                <label className="space-y-1.5">
+                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
                     Expected address
                   </span>
                   <input
                     type="text"
                     value={expectedAddress}
                     onChange={(e) => setExpectedAddress(e.target.value)}
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                    className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                <label className="space-y-1.5">
+                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
                     Resolver server
                   </span>
                   <input
                     type="text"
                     value={dnsServer}
                     onChange={(e) => setDnsServer(e.target.value)}
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                    className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
               </div>
@@ -535,9 +535,9 @@ export function MonitorFormDrawer() {
           ) : null}
 
           {protocol === 'SSL' ? (
-            <div className="grid grid-cols-3 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="grid grid-cols-3 gap-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Host
                 </span>
                 <input
@@ -545,56 +545,56 @@ export function MonitorFormDrawer() {
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
                   required
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Port
                 </span>
                 <input
                   type="number"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Warn days (DEGRADED)
                 </span>
                 <input
                   type="number"
                   value={warnDays}
                   onChange={(e) => setWarnDays(e.target.value)}
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
             </div>
           ) : null}
 
           {protocol === 'HEARTBEAT' ? (
-            <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3">
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="grid grid-cols-2 gap-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Expected every (seconds)
                 </span>
                 <input
                   type="number"
                   value={expectedEverySeconds}
                   onChange={(e) => setExpectedEverySeconds(e.target.value)}
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#8A8F98]">
+              <label className="space-y-1.5">
+                <span className="text-[12.5px] font-medium text-[#8A8F98]">
                   Grace window (seconds)
                 </span>
                 <input
                   type="number"
                   value={graceSeconds}
                   onChange={(e) => setGraceSeconds(e.target.value)}
-                  className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                  className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                 />
               </label>
             </div>
@@ -602,19 +602,23 @@ export function MonitorFormDrawer() {
 
           {/* Schedule & Anti-Flapping Thresholds */}
           <div className="grid grid-cols-4 gap-2.5">
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#8A8F98]">Interval (s)</span>
+            <label className="space-y-1.5">
+              <span className="text-[12px] font-medium text-[#8A8F98]">
+                Interval (s)
+              </span>
               <input
                 type="number"
                 min={5}
                 max={86400}
                 value={intervalSeconds}
                 onChange={(e) => setIntervalSeconds(e.target.value)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#8A8F98]">Timeout (ms)</span>
+            <label className="space-y-1.5">
+              <span className="text-[12px] font-medium text-[#8A8F98]">
+                Timeout (ms)
+              </span>
               <input
                 type="number"
                 min={100}
@@ -622,34 +626,38 @@ export function MonitorFormDrawer() {
                 disabled={protocol === 'HEARTBEAT'}
                 value={timeoutMs}
                 onChange={(e) => setTimeoutMs(e.target.value)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF] disabled:opacity-40"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none disabled:opacity-40"
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#8A8F98]">Fail streak</span>
+            <label className="space-y-1.5">
+              <span className="text-[12px] font-medium text-[#8A8F98]">
+                Fail streak
+              </span>
               <input
                 type="number"
                 min={1}
                 max={100}
                 value={failureThreshold}
                 onChange={(e) => setFailureThreshold(e.target.value)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#8A8F98]">Recover streak</span>
+            <label className="space-y-1.5">
+              <span className="text-[12px] font-medium text-[#8A8F98]">
+                Recover streak
+              </span>
               <input
                 type="number"
                 min={1}
                 max={100}
                 value={recoveryThreshold}
                 onChange={(e) => setRecoveryThreshold(e.target.value)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 font-mono-tabular text-[12px] text-[#EDEDEF]"
+                className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
               />
             </label>
           </div>
 
-          <label className="flex items-center gap-2 text-[12px] text-[#8A8F98]">
+          <label className="flex items-center gap-2.5 text-[13px] text-[#8A8F98]">
             <input
               type="checkbox"
               checked={publishedOnStatusPage}
@@ -664,9 +672,9 @@ export function MonitorFormDrawer() {
           </label>
 
           {/* Live koru.yml snippet preview */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-[#8A8F98]">
+              <span className="text-[12.5px] font-medium text-[#8A8F98]">
                 Equivalent{' '}
                 <code className="font-mono-tabular text-[#EDEDEF]">
                   koru.yml
@@ -675,22 +683,22 @@ export function MonitorFormDrawer() {
               </span>
               <CopyButton value={yamlPreview} label="Copy snippet" />
             </div>
-            <pre className="overflow-x-auto rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3 font-mono-tabular text-[11px] leading-relaxed text-[#8A8F98]">
+            <pre className="overflow-x-auto rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3.5 font-mono-tabular text-[12px] leading-relaxed text-[#8A8F98]">
               {yamlPreview}
             </pre>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-white/[0.06] pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-white/[0.06] pt-4">
             <button
               type="button"
               onClick={closeMonitorForm}
-              className="h-8 rounded-[4px] border border-white/[0.08] px-3 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+              className="h-8.5 rounded-[5px] border border-white/[0.08] px-3.5 text-[13px] text-[#8A8F98] hover:text-[#EDEDEF]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-8 rounded-[4px] bg-[#EDEDEF] px-3.5 text-[12px] font-medium text-[#08090A] hover:opacity-90"
+              className="btn-tactile h-8.5 rounded-[5px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A] hover:opacity-90"
             >
               {editingMonitor ? 'Save changes' : 'Create monitor'}
             </button>
