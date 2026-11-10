@@ -1,12 +1,12 @@
 # Koru project status
 
-Last updated: 2026-11-08.
+Last updated: 2026-11-10.
 
 ## Saved checkpoint
 
-- Completed through Phase 1, step 6: strict YAML validation, `koru validate`, atomic idempotent YAML sync, and `koru run` with sanitized console output. Phase 1 is complete.
-- Latest verification is recorded below; the implementation now includes 173 source tests and 8 compiled tests.
-- Next implementation starts at Phase 2: the durable notification outbox and delivery. It has not started.
+- Completed through Phase 1, step 6 (probes, `koru check`, SQLite storage/ownership, scheduler/state-machine/write-buffer engine, roll-ups/retention, strict YAML validation, `koru validate`, atomic idempotent YAML sync, and `koru run`), plus the mock-driven web UI in `src/client/`.
+- Latest verification is recorded below; the implementation now includes 177 source tests, 8 compiled tests, and a production Vite client build (`dist/client/`).
+- Next backend implementation starts at Phase 2: the durable notification outbox, encrypted secret storage, notification delivery, heartbeats, and the authenticated HTTP server (`koru serve`) to connect the UI to live storage.
 - On a request to continue, read `AGENTS.md` and this file, inspect the current working tree, and resume the next milestone below.
 - The repository has commits (one per meaningful piece, Conventional Commits). Nothing has been pushed or published.
 
@@ -51,18 +51,23 @@ Last updated: 2026-11-08.
 - Retention from the file is applied to engine maintenance at start (defaults 24 hours/30 days/400 days). No numbered migration was needed because retention is not persisted; shipped migrations 1 and 2 are unchanged.
 - Reload stays explicit and offline: restart `koru run` to re-sync. No in-process reload or watcher is exposed.
 - Added offline tests: config validation/redaction, validate CLI (including a no-SQLite/no-file hook), sync idempotence/history/ownership/rollback/paging against real SQLite, in-process `run` with injected signals (persistence, redaction, rerun, ownership, UI collision, retention mapping, output format, multi-monitor DOWN incident), and compiled validate/run tests.
+- Implemented the mock-driven web UI (`src/client/`) with Vite, React, React Router, and Tailwind CSS:
+  - Configured isolated frontend TypeScript checking (`tsconfig.client.json`) and static asset bundling (`dist/client/`), keeping runtime dependencies restricted to `better-sqlite3` and `yaml`.
+  - Added client domain models, deterministic 18-monitor and 220-monitor scale datasets with 90-day daily and 24-hour hourly roll-up buckets, time-weighted uptime math (`UP / (UP + DEGRADED + DOWN)`, excluding unobserved/inactive gaps), YAML/CLI/heartbeat `curl` snippet generators, and public `/status` target/secret sanitization (`test/clientModel.test.ts`).
+  - Added an interactive client store with simulated in-place SSE check updates, `koru.yml` ownership guards (`409 Conflict` when attempting to edit or pause YAML-owned monitors while permitting immediate probes), `DEMO_MODE` (`403 Forbidden` mutation guard), anti-flapping transition simulation, and dataset preset switching (`Default 18`, `Scale 220`, `First-run empty`, `Loading skeletons`).
+  - Built the dense `38px` monitor list, `420px` right-side inspector drawer (overview, 24h exact p95 sparkline, phase timings, raw checks, incidents, and YAML/CLI snippets), slide-over monitor creation/editing drawer with live `koru.yml` preview, incidents timeline and inspector, engine/SQLite/outbox settings view, sanitized public `/status` page with JSON payload inspection, `Cmd/Ctrl+K` command palette, and keyboard navigation (`J/K`, `Enter`, `Esc`, `N`, `R`, `P`, `E`, `/`, `G M/I/S/P`, `?`).
 
 ## Verification evidence
 
-Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the final step 6 working tree (commit `63bc9fc` plus the multi-monitor smoke test added afterward):
+Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the mock web UI in `src/client/`):
 
-- `pnpm lint`: passed (66 files).
-- `pnpm typecheck`: passed.
-- `pnpm test`: 173 passed, none failed or skipped.
-- `pnpm build`: passed.
+- `pnpm lint`: passed (90 files).
+- `pnpm typecheck`: passed (`tsc --noEmit` and `tsc -p tsconfig.client.json --noEmit`).
+- `pnpm test`: 177 passed, none failed or skipped.
+- `pnpm build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`).
 - `pnpm test:dist`: 8 passed, none failed or skipped.
 
-Historical, not rerun for step 6 on their own: step 5 recorded 135 source and 6 compiled tests; step 4 recorded 103 and 4. During step 6 an intermediate run caught a regression (a static `run` import made `check` and `validate` load SQLite); it was fixed by lazy loading, and the later full run above passed. Signal delivery is exercised through injected signal sources; real SIGINT/SIGTERM delivery to a child process was not tested because Windows does not deliver those signals to child processes reliably. The remote CI matrix has not run. No resource/throughput benchmark was performed, and no result establishes compatibility with an untested runtime or operating system.
+Historical, not rerun on their own: step 6 recorded 173 source and 8 compiled tests; step 5 recorded 135 and 6; step 4 recorded 103 and 4. During step 6 an intermediate run caught a regression (a static `run` import made `check` and `validate` load SQLite); it was fixed by lazy loading, and the later full run above passed. Signal delivery is exercised through injected signal sources; real SIGINT/SIGTERM delivery to a child process was not tested because Windows does not deliver those signals to child processes reliably. The remote CI matrix has not run. No resource/throughput benchmark was performed, and no result establishes compatibility with an untested runtime or operating system.
 
 ## Next milestone: Phase 2 notification delivery
 
@@ -82,7 +87,7 @@ Confirm scope with the owner before starting, because the roadmap leaves the ord
 
 ## Current limits and local notes
 
-- `koru validate` and `koru run` are the only configuration-driven commands. There is no notification delivery, heartbeat receiver, HTTP management server, or UI yet.
+- `koru validate` and `koru run` are the only configuration-driven CLI commands. There is no notification delivery, heartbeat receiver, or HTTP management server (`koru serve`) yet; the web UI in `src/client/` currently operates against deterministic in-memory mock datasets (`pnpm dev:client`).
 - The engine uses a static configuration snapshot. `koru run` re-syncs the file on every start; live reload is not implemented, so restart it to apply configuration changes. Name-only changes do not invalidate that snapshot.
 - Engine failure stops work and attempts final cleanup; a failed shutdown rejects even if some already committed writes were preserved. The pending buffer is not durable and is not automatically resumed.
 - In-memory streaks restart from zero. Stored counters describe the last confirmed transition; ordinary samples update saved check/freshness metadata. Effective UTC timestamps are clamped during backwards clock corrections, while scheduling/durations use monotonic time.

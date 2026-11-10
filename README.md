@@ -12,7 +12,9 @@ Developer-focused, self-hosted uptime monitoring. The first working slice is a d
 
 **Configuration and continuous mode:** `koru validate --config koru.yml` checks a strict YAML file without probing or touching storage. `koru run --config koru.yml` syncs the YAML-owned monitors into a local data directory, owns it exclusively, and prints sanitized events until SIGINT/SIGTERM. See [YAML configuration and continuous CLI](docs/configuration.md) for the format, sync rules, and the limits (no secrets or heartbeats yet).
 
-**Planned:** alert delivery, heartbeats, authenticated server, and a web UI. `serve` and `status` currently return an explicit unavailable-command error.
+**Web UI (mock-data preview):** `src/client/` provides the React + Vite + Tailwind CSS single-page interface (`pnpm dev:client`) with a dense 38px monitor list, 90-day time-weighted coverage bars, a 420px right-side inspector drawer, incident timelines, engine/outbox telemetry, a sanitized `/status` preview, `Cmd/Ctrl+K` command palette, keyboard navigation (`J/K`, `R`, `P`, `E`, `N`, `G M/I/S/P`, `?`), and dataset presets (18-monitor default, 220-monitor scale test, first-run empty state, and loading skeletons).
+
+**Planned:** alert delivery, heartbeats, and the authenticated HTTP server (`koru serve`, `koru status`) to connect the web UI to live engine storage.
 
 ## Requirements
 
@@ -39,6 +41,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm test:dist
+pnpm dev:client
 node dist/cli/index.js --help
 ```
 
