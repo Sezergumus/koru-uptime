@@ -1,4 +1,4 @@
-// Renders the Monitors view with collapsible project grouping, custom dropdowns, and right-click context menus.
+// Renders the Monitors view with collapsible project grouping, custom dropdowns, smart tokens, and batch actions.
 import {
   ChevronDown,
   ChevronRight,
@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BatchActionsBar } from './batch-actions-bar.tsx';
 import {
   type ContextMenuEntry,
   ContextMenuOverlay,
@@ -45,6 +46,97 @@ const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
   { value: 'flat', label: 'Group: Flat list' },
 ];
 
+const QUICK_SMART_TOKENS = [
+  'is:issues',
+  'is:down',
+  'type:http',
+  'type:ssl',
+  'type:cron',
+] as const;
+
+type ParsedSmartFilter = {
+  readonly healthFilters: readonly (
+    | 'down'
+    | 'degraded'
+    | 'issues'
+    | 'up'
+    | 'paused'
+    | 'maint'
+  )[];
+  readonly typeFilters: readonly string[];
+  readonly projectFilters: readonly string[];
+  readonly layerFilters: readonly string[];
+  readonly freeTerms: readonly string[];
+};
+
+function parseSmartQuery(raw: string): ParsedSmartFilter {
+  const healthFilters: (
+    | 'down'
+    | 'degraded'
+    | 'issues'
+    | 'up'
+    | 'paused'
+    | 'maint'
+  )[] = [];
+  const typeFilters: string[] = [];
+  const projectFilters: string[] = [];
+  const layerFilters: string[] = [];
+  const freeTerms: string[] = [];
+
+  const tokens = raw.trim().split(/\s+/).filter(Boolean);
+
+  for (const token of tokens) {
+    const colonIdx = token.indexOf(':');
+    if (colonIdx > 0) {
+      const prefix = token.slice(0, colonIdx).toLowerCase();
+      const val = token.slice(colonIdx + 1).toLowerCase();
+      if (prefix === 'is') {
+        if (
+          val === 'down' ||
+          val === 'degraded' ||
+          val === 'issues' ||
+          val === 'issue' ||
+          val === 'up' ||
+          val === 'paused' ||
+          val === 'maint' ||
+          val === 'maintenance'
+        ) {
+          const normalized =
+            val === 'issue' ? 'issues' : val === 'maintenance' ? 'maint' : val;
+          healthFilters.push(
+            normalized as
+              | 'down'
+              | 'degraded'
+              | 'issues'
+              | 'up'
+              | 'paused'
+              | 'maint',
+          );
+          continue;
+        }
+      } else if (prefix === 'type') {
+        typeFilters.push(val);
+        continue;
+      } else if (prefix === 'project' || prefix === 'proj') {
+        projectFilters.push(val);
+        continue;
+      } else if (prefix === 'layer' || prefix === 'group') {
+        layerFilters.push(val);
+        continue;
+      }
+    }
+    freeTerms.push(token.toLowerCase());
+  }
+
+  return {
+    healthFilters,
+    typeFilters,
+    projectFilters,
+    layerFilters,
+    freeTerms,
+  };
+}
+
 const SKELETON_ROW_KEYS = [
   'sk-1',
   'sk-2',
@@ -60,14 +152,19 @@ export function MonitorsPage() {
   const {
     monitors,
     datasetPreset,
+    densityMode,
     selectedProjectFilter,
     selectedMonitorKey,
+    selectedMonitorKeys,
     selectedMonitor,
     flashedKeys,
     isCommandPaletteOpen,
     isShortcutsOpen,
     isNewMonitorOpen,
     editingMonitor,
+    setDensityMode,
+    toggleSelectMonitorKey,
+    clearMonitorSelection,
     setSelectedProjectFilter,
     setSelectedMonitorKey,
     openNewMonitorForm,
@@ -103,7 +200,8 @@ export function MonitorsPage() {
   }, []);
 
   const filteredMonitors = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const parsed = parseSmartQuery(query);
+
     return monitors.filter((m) => {
       if (
         selectedProjectFilter !== null &&
@@ -125,13 +223,66 @@ export function MonitorsPage() {
         }
       }
 
-      if (q.length > 0) {
-        const hay =
-          `${m.name} ${m.key} ${m.project} ${m.group} ${m.config.type} ${m.source}`.toLowerCase();
-        if (!hay.includes(q)) {
+      for (const hf of parsed.healthFilters) {
+        if (hf === 'down' && (m.mode !== 'ACTIVE' || m.health !== 'DOWN')) {
+          return false;
+        }
+        if (
+          hf === 'degraded' &&
+          (m.mode !== 'ACTIVE' || m.health !== 'DEGRADED')
+        ) {
+          return false;
+        }
+        if (
+          hf === 'issues' &&
+          (m.mode !== 'ACTIVE' ||
+            (m.health !== 'DOWN' && m.health !== 'DEGRADED'))
+        ) {
+          return false;
+        }
+        if (hf === 'up' && (m.mode !== 'ACTIVE' || m.health !== 'UP')) {
+          return false;
+        }
+        if (hf === 'paused' && m.mode !== 'PAUSED') {
+          return false;
+        }
+        if (hf === 'maint' && m.mode !== 'MAINTENANCE') {
           return false;
         }
       }
+
+      for (const tf of parsed.typeFilters) {
+        if (tf === 'cron') {
+          if (m.config.type !== 'HEARTBEAT') {
+            return false;
+          }
+        } else if (m.config.type.toLowerCase() !== tf) {
+          return false;
+        }
+      }
+
+      for (const pf of parsed.projectFilters) {
+        if (!m.project.toLowerCase().includes(pf)) {
+          return false;
+        }
+      }
+
+      for (const lf of parsed.layerFilters) {
+        if (!m.group.toLowerCase().includes(lf)) {
+          return false;
+        }
+      }
+
+      if (parsed.freeTerms.length > 0) {
+        const hay =
+          `${m.name} ${m.key} ${m.project} ${m.group} ${m.config.type} ${m.source}`.toLowerCase();
+        for (const term of parsed.freeTerms) {
+          if (!hay.includes(term)) {
+            return false;
+          }
+        }
+      }
+
       return true;
     });
   }, [healthFilter, monitors, query, selectedProjectFilter]);
@@ -317,10 +468,17 @@ export function MonitorsPage() {
         return;
       }
 
-      if (event.key === 'Escape' && selectedMonitorKey !== null) {
-        event.preventDefault();
-        setSelectedMonitorKey(null);
-        return;
+      if (event.key === 'Escape') {
+        if (selectedMonitorKeys.size > 0) {
+          event.preventDefault();
+          clearMonitorSelection();
+          return;
+        }
+        if (selectedMonitorKey !== null) {
+          event.preventDefault();
+          setSelectedMonitorKey(null);
+          return;
+        }
       }
 
       if (filteredMonitors.length === 0) {
@@ -372,6 +530,7 @@ export function MonitorsPage() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    clearMonitorSelection,
     editingMonitor,
     filteredMonitors,
     isCommandPaletteOpen,
@@ -380,6 +539,7 @@ export function MonitorsPage() {
     openEditMonitorForm,
     runCheckNow,
     selectedMonitorKey,
+    selectedMonitorKeys,
     setSelectedMonitorKey,
     togglePauseMonitor,
   ]);
@@ -428,6 +588,36 @@ export function MonitorsPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Quick token suggestions */}
+            <div className="hidden items-center gap-1.5 xl:flex">
+              <span className="text-[11px] text-[#62666D]">Tokens:</span>
+              {QUICK_SMART_TOKENS.map((token) => {
+                const isActive = query.includes(token);
+                return (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() => {
+                      setQuery((prev) => {
+                        if (prev.includes(token)) {
+                          return prev.replace(token, '').trim();
+                        }
+                        return `${prev ? `${prev.trim()} ` : ''}${token} `;
+                      });
+                      searchInputRef.current?.focus();
+                    }}
+                    className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] transition-colors ${
+                      isActive
+                        ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
+                        : 'border-white/[0.06] bg-[#0B0C0E] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
+                    }`}
+                  >
+                    {token}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="relative flex items-center">
               <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#62666D]" />
               <input
@@ -435,9 +625,19 @@ export function MonitorsPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter endpoints or projects... (/)"
-                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-3 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
+                placeholder="Filter endpoints... (is:down, /)"
+                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
               />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search query"
+                  className="absolute right-2.5 text-[#62666D] hover:text-[#EDEDEF]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
             </div>
 
             <button
@@ -451,7 +651,7 @@ export function MonitorsPage() {
           </div>
         </div>
 
-        {/* Filter Tabs + Custom Grouping Dropdown */}
+        {/* Filter Tabs + Custom Grouping Dropdown + Density Switcher */}
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
           <div className="flex items-center gap-1.5">
             {(
@@ -479,7 +679,35 @@ export function MonitorsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3">
+            {/* Density switcher */}
+            <div className="inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
+              <button
+                type="button"
+                onClick={() => setDensityMode('comfortable')}
+                title="Comfortable row density (46px)"
+                className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                  densityMode === 'comfortable'
+                    ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                }`}
+              >
+                Comfortable
+              </button>
+              <button
+                type="button"
+                onClick={() => setDensityMode('compact')}
+                title="Compact row density (36px)"
+                className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                  densityMode === 'compact'
+                    ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                }`}
+              >
+                Compact
+              </button>
+            </div>
+
             <CustomSelect<GroupingMode>
               ariaLabel="Grouping mode"
               size="sm"
@@ -569,7 +797,9 @@ export function MonitorsPage() {
                 <MonitorRow
                   key={monitor.key}
                   monitor={monitor}
+                  density={densityMode}
                   isSelected={monitor.key === selectedMonitorKey}
+                  isChecked={selectedMonitorKeys.has(monitor.key)}
                   isFlashed={flashedKeys.has(monitor.key)}
                   showProjectBadge
                   onSelect={(key) =>
@@ -577,6 +807,7 @@ export function MonitorsPage() {
                       key === selectedMonitorKey ? null : key,
                     )
                   }
+                  onToggleCheck={toggleSelectMonitorKey}
                   onContextMenu={handleRowContextMenu}
                 />
               ))}
@@ -696,7 +927,9 @@ export function MonitorsPage() {
                           <MonitorRow
                             key={monitor.key}
                             monitor={monitor}
+                            density={densityMode}
                             isSelected={monitor.key === selectedMonitorKey}
+                            isChecked={selectedMonitorKeys.has(monitor.key)}
                             isFlashed={flashedKeys.has(monitor.key)}
                             showProjectBadge={groupingMode !== 'project'}
                             onSelect={(key) =>
@@ -704,6 +937,7 @@ export function MonitorsPage() {
                                 key === selectedMonitorKey ? null : key,
                               )
                             }
+                            onToggleCheck={toggleSelectMonitorKey}
                             onContextMenu={handleRowContextMenu}
                           />
                         ))
@@ -728,6 +962,8 @@ export function MonitorsPage() {
         menu={contextMenu}
         onClose={() => setContextMenu(null)}
       />
+
+      <BatchActionsBar />
     </div>
   );
 }
