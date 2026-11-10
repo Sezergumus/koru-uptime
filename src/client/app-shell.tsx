@@ -1,25 +1,28 @@
-// Renders the obsidian sidebar, project navigation list, and inset rounded workspace frame.
+// Renders the obsidian sidebar, project navigation list, context menus, and inset workspace frame.
 import {
   Activity,
   AlertTriangle,
   Command,
+  Filter,
   FolderGit2,
   Globe,
   HelpCircle,
+  Play,
+  Plus,
   Settings,
-  X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
+import { ContextMenuOverlay, type ContextMenuState } from './context-menu.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusDot, type VisualState } from './status-dot.tsx';
+import { ToastViewport } from './toast-viewport.tsx';
 
 export function AppShell(props: { readonly children: ReactNode }) {
   const {
     monitors,
     incidents,
     selectedProjectFilter,
-    actionBanner,
     isCommandPaletteOpen,
     isShortcutsOpen,
     isNewMonitorOpen,
@@ -28,13 +31,15 @@ export function AppShell(props: { readonly children: ReactNode }) {
     setCommandPaletteOpen,
     setShortcutsOpen,
     openNewMonitorForm,
-    dismissBanner,
+    runCheckNow,
+    pushToast,
   } = useMonitorStore();
 
   const navigate = useNavigate();
   const location = useLocation();
   const gChordActiveRef = useRef(false);
   const gChordTimerRef = useRef<number | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   const downCount = monitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
@@ -309,6 +314,54 @@ export function AppShell(props: { readonly children: ReactNode }) {
                       navigate('/monitors');
                     }
                   }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setContextMenu({
+                      x: event.clientX,
+                      y: event.clientY,
+                      title: `Project · ${proj.name}`,
+                      items: [
+                        {
+                          id: 'filter-proj',
+                          label: isSelected
+                            ? 'Show all projects'
+                            : 'Filter by this project',
+                          icon: Filter,
+                          onSelect: () => {
+                            setSelectedProjectFilter(
+                              isSelected ? null : proj.name,
+                            );
+                            if (!isOnMonitors) {
+                              navigate('/monitors');
+                            }
+                          },
+                        },
+                        {
+                          id: 'add-path',
+                          label: 'Add monitored path...',
+                          icon: Plus,
+                          onSelect: () => openNewMonitorForm(proj.name),
+                        },
+                        {
+                          id: 'run-all',
+                          label: `Run checks on ${proj.count} endpoints`,
+                          icon: Play,
+                          onSelect: () => {
+                            const targets = monitors.filter(
+                              (m) => m.project === proj.name,
+                            );
+                            for (const m of targets) {
+                              runCheckNow(m.key);
+                            }
+                            pushToast(
+                              'info',
+                              `Executed immediate checks across ${targets.length} endpoints in "${proj.name}".`,
+                            );
+                          },
+                        },
+                      ],
+                    });
+                  }}
                   className={`flex h-8.5 w-full items-center justify-between rounded-[6px] px-2.5 text-left text-[13px] transition-colors ${
                     isSelected
                       ? 'bg-[#141518] font-medium text-[#EDEDEF]'
@@ -349,25 +402,18 @@ export function AppShell(props: { readonly children: ReactNode }) {
       {/* Inset Rounded Workspace Surface */}
       <div className="flex min-w-0 flex-1 py-2 pr-2">
         <div className="workspace-inset flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]">
-          {actionBanner !== null ? (
-            <div className="flex h-10 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#141518] px-6 text-[13px] text-[#EDEDEF]">
-              <span>{actionBanner.message}</span>
-              <button
-                type="button"
-                onClick={dismissBanner}
-                className="ml-4 inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:text-[#EDEDEF]"
-                aria-label="Dismiss notification"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ) : null}
-
           <main className="flex min-h-0 flex-1 overflow-hidden">
             {props.children}
           </main>
         </div>
       </div>
+
+      {/* Floating Context Menu & Bottom-Right Toast Stack */}
+      <ContextMenuOverlay
+        menu={contextMenu}
+        onClose={() => setContextMenu(null)}
+      />
+      <ToastViewport />
     </div>
   );
 }

@@ -40,10 +40,11 @@ export type MonitorFormDraft = {
   readonly publishedOnStatusPage: boolean;
 };
 
-export type ActionBanner = {
+export type ToastItem = {
   readonly id: number;
   readonly kind: 'info' | 'warning' | 'error';
   readonly message: string;
+  readonly monitorKey?: string;
 };
 
 type MonitorStoreValue = {
@@ -65,7 +66,7 @@ type MonitorStoreValue = {
   readonly isNewMonitorOpen: boolean;
   readonly editingMonitor: ClientMonitor | null;
   readonly flashedKeys: ReadonlySet<string>;
-  readonly actionBanner: ActionBanner | null;
+  readonly toasts: readonly ToastItem[];
   readonly setSelectedProjectFilter: (project: string | null) => void;
   readonly setSelectedMonitorKey: (key: string | null) => void;
   readonly setCommandPaletteOpen: (open: boolean) => void;
@@ -76,7 +77,12 @@ type MonitorStoreValue = {
   readonly setDatasetPreset: (preset: DatasetPreset) => void;
   readonly setLiveStreamEnabled: (enabled: boolean) => void;
   readonly setDemoMode: (enabled: boolean) => void;
-  readonly dismissBanner: () => void;
+  readonly pushToast: (
+    kind: ToastItem['kind'],
+    message: string,
+    monitorKey?: string,
+  ) => void;
+  readonly dismissToast: (id: number) => void;
   readonly runCheckNow: (key: string) => void;
   readonly togglePauseMonitor: (key: string) => void;
   readonly toggleMaintenanceMonitor: (key: string) => void;
@@ -127,15 +133,36 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [flashedKeys, setFlashedKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [actionBanner, setActionBanner] = useState<ActionBanner | null>(null);
+  const [toasts, setToasts] = useState<readonly ToastItem[]>(() => [
+    {
+      id: 1,
+      kind: 'error',
+      message:
+        'Billing & Ledger · Stripe Webhook Ingress (/webhooks/stripe/ingress) is not responding (HTTP 502).',
+      monitorKey: 'stripe-webhook-ingress',
+    },
+  ]);
 
-  const notify = useCallback((kind: ActionBanner['kind'], message: string) => {
-    setActionBanner({ id: Date.now(), kind, message });
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const dismissBanner = useCallback(() => {
-    setActionBanner(null);
-  }, []);
+  const notify = useCallback(
+    (kind: ToastItem['kind'], message: string, monitorKey?: string) => {
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      const item: ToastItem = {
+        id,
+        kind,
+        message,
+        ...(monitorKey !== undefined ? { monitorKey } : {}),
+      };
+      setToasts((prev) => [...prev.slice(-3), item]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4800);
+    },
+    [],
+  );
 
   const flashMonitorRow = useCallback((key: string) => {
     setFlashedKeys((prev) => {
@@ -634,8 +661,9 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           ...prev,
         ]);
         notify(
-          'warning',
+          'error',
           `Confirmed DOWN transition for "${key}". Incident #${newIncident.id} opened and queued to outbox.`,
+          key,
         );
       }
       flashMonitorRow(key);
@@ -913,7 +941,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isNewMonitorOpen,
       editingMonitor,
       flashedKeys,
-      actionBanner,
+      toasts,
       setSelectedProjectFilter,
       setSelectedMonitorKey,
       setCommandPaletteOpen,
@@ -924,7 +952,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       setDatasetPreset,
       setLiveStreamEnabled,
       setDemoMode,
-      dismissBanner,
+      pushToast: notify,
+      dismissToast,
       runCheckNow,
       togglePauseMonitor,
       toggleMaintenanceMonitor,
@@ -935,14 +964,13 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       triggerTestNotification,
     }),
     [
-      actionBanner,
       archiveMonitor,
       channels,
       closeMonitorForm,
       datasetPreset,
       defaultProjectForNew,
       demoMode,
-      dismissBanner,
+      dismissToast,
       editingMonitor,
       flashedKeys,
       incidents,
@@ -951,6 +979,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isShortcutsOpen,
       liveStreamEnabled,
       monitors,
+      notify,
       nowEpoch,
       openEditMonitorForm,
       openNewMonitorForm,
@@ -963,6 +992,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       setDatasetPreset,
       simulateOutageTransition,
       telemetry,
+      toasts,
       toggleMaintenanceMonitor,
       togglePauseMonitor,
       togglePublishMonitor,

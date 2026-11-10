@@ -11,6 +11,10 @@ export function MonitorRow(props: {
   readonly isFlashed: boolean;
   readonly showProjectBadge?: boolean;
   readonly onSelect: (key: string) => void;
+  readonly onContextMenu?: (
+    event: React.MouseEvent<HTMLDivElement>,
+    monitor: ClientMonitor,
+  ) => void;
 }) {
   const { monitor } = props;
   const visualState = resolveVisualState(monitor.health, monitor.mode);
@@ -24,6 +28,12 @@ export function MonitorRow(props: {
       tabIndex={0}
       aria-selected={props.isSelected}
       onClick={() => props.onSelect(monitor.key)}
+      onContextMenu={(event) => {
+        if (props.onContextMenu) {
+          event.preventDefault();
+          props.onContextMenu(event, monitor);
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();

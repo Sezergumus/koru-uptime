@@ -1,7 +1,8 @@
-// Renders the Incidents list and timeline drawer with clean typography and spacious rows.
-import { ArrowUpRight, X } from 'lucide-react';
+// Renders the Incidents list, right-click context menu, and timeline drawer.
+import { ArrowUpRight, Copy, Eye, Play, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { ContextMenuOverlay, type ContextMenuState } from './context-menu.tsx';
 import {
   formatDurationSeconds,
   formatRelativeTime,
@@ -13,13 +14,15 @@ import { StatusDot } from './status-dot.tsx';
 type IncidentStateFilter = 'all' | 'open' | 'resolved';
 
 export function IncidentsPage() {
-  const { incidents, nowEpoch, setSelectedMonitorKey } = useMonitorStore();
+  const { incidents, nowEpoch, setSelectedMonitorKey, runCheckNow, pushToast } =
+    useMonitorStore();
   const navigate = useNavigate();
 
   const [stateFilter, setStateFilter] = useState<IncidentStateFilter>('all');
   const [selectedIncidentId, setSelectedIncidentId] = useState<number | null>(
     null,
   );
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   const filteredIncidents = useMemo(() => {
     return incidents.filter((inc) => {
@@ -121,6 +124,52 @@ export function IncidentsPage() {
                   onClick={() =>
                     setSelectedIncidentId(isSelected ? null : inc.id)
                   }
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setContextMenu({
+                      x: event.clientX,
+                      y: event.clientY,
+                      title: `Incident #${inc.id} · ${inc.monitorName}`,
+                      items: [
+                        {
+                          id: 'inspect-inc',
+                          label: 'Inspect incident timeline',
+                          icon: Eye,
+                          onSelect: () => setSelectedIncidentId(inc.id),
+                        },
+                        {
+                          id: 'open-mon',
+                          label: 'Open affected monitor',
+                          icon: ArrowUpRight,
+                          onSelect: () => {
+                            setSelectedMonitorKey(inc.monitorKey);
+                            navigate('/monitors');
+                          },
+                        },
+                        {
+                          id: 'run-check',
+                          label: 'Run check on affected monitor',
+                          icon: Play,
+                          onSelect: () => runCheckNow(inc.monitorKey),
+                        },
+                        { kind: 'divider', id: 'div-inc' },
+                        {
+                          id: 'copy-summary',
+                          label: 'Copy incident summary',
+                          icon: Copy,
+                          onSelect: () => {
+                            void navigator.clipboard?.writeText(
+                              `Incident #${inc.id} (${inc.monitorName}): ${inc.summary}`,
+                            );
+                            pushToast(
+                              'info',
+                              `Copied summary for incident #${inc.id} to clipboard.`,
+                            );
+                          },
+                        },
+                      ],
+                    });
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
@@ -255,6 +304,11 @@ export function IncidentsPage() {
           </div>
         </aside>
       ) : null}
+
+      <ContextMenuOverlay
+        menu={contextMenu}
+        onClose={() => setContextMenu(null)}
+      />
     </div>
   );
 }

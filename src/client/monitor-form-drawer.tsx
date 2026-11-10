@@ -2,10 +2,31 @@
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
+import { CustomSelect, type SelectOption } from './custom-select.tsx';
 import { toKoruYamlSnippet } from './formatters.ts';
 import { INITIAL_MONITORS } from './mock-data.ts';
 import { type MonitorFormDraft, useMonitorStore } from './monitor-store.tsx';
 import type { ClientMonitorConfig, ClientProtocol } from './types.ts';
+
+const PROTOCOL_OPTIONS: readonly SelectOption<ClientProtocol>[] = [
+  { value: 'HTTP', label: 'HTTP / HTTPS', badge: 'HTTP' },
+  { value: 'TCP', label: 'TCP Socket', badge: 'TCP' },
+  { value: 'DNS', label: 'DNS Record (A / AAAA)', badge: 'DNS' },
+  { value: 'SSL', label: 'SSL / TLS Certificate', badge: 'SSL' },
+  { value: 'HEARTBEAT', label: 'Cron Heartbeat', badge: 'CRON' },
+];
+
+const DNS_RECORD_OPTIONS: readonly SelectOption<'A' | 'AAAA'>[] = [
+  { value: 'A', label: 'A (IPv4)' },
+  { value: 'AAAA', label: 'AAAA (IPv6)' },
+];
+
+const LAYER_OPTIONS: readonly SelectOption[] = [
+  { value: 'Core API', label: 'Core API' },
+  { value: 'Edge & DNS', label: 'Edge & DNS' },
+  { value: 'Data & Storage', label: 'Data & Storage' },
+  { value: 'Background Jobs', label: 'Background Jobs' },
+];
 
 export function MonitorFormDrawer() {
   const {
@@ -308,53 +329,48 @@ export function MonitorFormDrawer() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-1">
+              <span className="block text-[11px] font-medium text-[#8A8F98]">
                 Project
               </span>
-              <input
-                type="text"
-                list="koru-projects-list"
+              <CustomSelect
+                ariaLabel="Project"
                 value={project}
-                onChange={(e) => setProject(e.target.value)}
-                required
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                options={existingProjects.map((proj) => ({
+                  value: proj,
+                  label: proj,
+                }))}
+                onChange={setProject}
+                allowCustomValue
+                customPlaceholder="New project..."
               />
-              <datalist id="koru-projects-list">
-                {existingProjects.map((proj) => (
-                  <option key={proj} value={proj} />
-                ))}
-              </datalist>
-            </label>
+            </div>
 
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-1">
+              <span className="block text-[11px] font-medium text-[#8A8F98]">
                 Protocol type
               </span>
-              <select
+              <CustomSelect<ClientProtocol>
+                ariaLabel="Protocol type"
                 value={protocol}
-                onChange={(e) => setProtocol(e.target.value as ClientProtocol)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
-              >
-                <option value="HTTP">HTTP / HTTPS</option>
-                <option value="TCP">TCP Socket</option>
-                <option value="DNS">DNS Record (A / AAAA)</option>
-                <option value="SSL">SSL / TLS Certificate</option>
-                <option value="HEARTBEAT">Cron Heartbeat</option>
-              </select>
-            </label>
+                options={PROTOCOL_OPTIONS}
+                onChange={setProtocol}
+              />
+            </div>
 
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[#8A8F98]">
+            <div className="space-y-1">
+              <span className="block text-[11px] font-medium text-[#8A8F98]">
                 Layer / Category
               </span>
-              <input
-                type="text"
+              <CustomSelect
+                ariaLabel="Layer or Category"
                 value={group}
-                onChange={(e) => setGroup(e.target.value)}
-                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+                options={LAYER_OPTIONS}
+                onChange={setGroup}
+                allowCustomValue
+                customPlaceholder="New layer..."
               />
-            </label>
+            </div>
           </div>
 
           {/* Protocol-specific fields */}
@@ -449,21 +465,18 @@ export function MonitorFormDrawer() {
                     className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#8A8F98]">
+                <div className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[#8A8F98]">
                     Record
                   </span>
-                  <select
+                  <CustomSelect<'A' | 'AAAA'>
+                    ariaLabel="DNS record type"
                     value={dnsRecord}
-                    onChange={(e) =>
-                      setDnsRecord(e.target.value as 'A' | 'AAAA')
-                    }
-                    className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-2.5 font-mono-tabular text-[12px] text-[#EDEDEF]"
-                  >
-                    <option value="A">A</option>
-                    <option value="AAAA">AAAA</option>
-                  </select>
-                </label>
+                    options={DNS_RECORD_OPTIONS}
+                    onChange={setDnsRecord}
+                    mono
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1">

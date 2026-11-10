@@ -1,14 +1,35 @@
-// Renders the Monitors view with collapsible project grouping, conditional incident callout, and keyboard navigation.
+// Renders the Monitors view with collapsible project grouping, custom dropdowns, and right-click context menus.
 import {
-  ArrowRight,
   ChevronDown,
   ChevronRight,
+  Copy,
+  Edit3,
+  Eye,
+  Filter,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Search,
+  Terminal,
+  Trash2,
+  Wrench,
   X,
+  Zap,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { computeTimeWeightedUptimePct, formatUptimePct } from './formatters.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ContextMenuEntry,
+  ContextMenuOverlay,
+  type ContextMenuState,
+} from './context-menu.tsx';
+import { CustomSelect, type SelectOption } from './custom-select.tsx';
+import {
+  computeTimeWeightedUptimePct,
+  formatUptimePct,
+  toKoruCheckCommand,
+  toKoruYamlSnippet,
+} from './formatters.ts';
 import { MonitorInspector } from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
@@ -17,6 +38,12 @@ import type { ClientMonitor } from './types.ts';
 
 type HealthFilter = 'all' | 'issues' | 'paused';
 type GroupingMode = 'project' | 'layer' | 'flat';
+
+const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
+  { value: 'project', label: 'Group: By project' },
+  { value: 'layer', label: 'Group: By layer' },
+  { value: 'flat', label: 'Group: Flat list' },
+];
 
 const SKELETON_ROW_KEYS = [
   'sk-1',
@@ -47,6 +74,10 @@ export function MonitorsPage() {
     openEditMonitorForm,
     runCheckNow,
     togglePauseMonitor,
+    toggleMaintenanceMonitor,
+    simulateOutageTransition,
+    archiveMonitor,
+    pushToast,
     setDatasetPreset,
   } = useMonitorStore();
 
@@ -56,9 +87,10 @@ export function MonitorsPage() {
     ReadonlySet<string>
   >(() => new Set());
   const [query, setQuery] = useState('');
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const toggleSection = (sectionName: string) => {
+  const toggleSection = useCallback((sectionName: string) => {
     setCollapsedSections((prev) => {
       const next = new Set(prev);
       if (next.has(sectionName)) {
@@ -68,7 +100,7 @@ export function MonitorsPage() {
       }
       return next;
     });
-  };
+  }, []);
 
   const filteredMonitors = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -138,6 +170,121 @@ export function MonitorsPage() {
       };
     });
   }, [filteredMonitors, groupingMode]);
+
+  const handleRowContextMenu = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>, monitor: ClientMonitor) => {
+      const cliCmd = toKoruCheckCommand(monitor);
+      const items: ContextMenuEntry[] = [
+        {
+          id: 'inspect',
+          label: 'Inspect endpoint',
+          shortcut: '↵',
+          icon: Eye,
+          onSelect: () => setSelectedMonitorKey(monitor.key),
+        },
+        {
+          id: 'run-check',
+          label: 'Run check now',
+          shortcut: 'R',
+          icon: Play,
+          onSelect: () => runCheckNow(monitor.key),
+        },
+        {
+          id: 'toggle-pause',
+          label: monitor.mode === 'PAUSED' ? 'Resume monitor' : 'Pause monitor',
+          shortcut: 'P',
+          icon: monitor.mode === 'PAUSED' ? RotateCcw : Pause,
+          ...(monitor.source === 'yaml' ? { badge: 'koru.yml' } : {}),
+          onSelect: () => togglePauseMonitor(monitor.key),
+        },
+        {
+          id: 'toggle-maint',
+          label:
+            monitor.mode === 'MAINTENANCE'
+              ? 'Exit maintenance mode'
+              : 'Enter maintenance mode',
+          icon: Wrench,
+          onSelect: () => toggleMaintenanceMonitor(monitor.key),
+        },
+        {
+          id: 'sim-outage',
+          label:
+            monitor.health === 'DOWN'
+              ? 'Simulate recovery (DOWN → UP)'
+              : 'Simulate outage (UP → DOWN)',
+          icon: Zap,
+          onSelect: () => simulateOutageTransition(monitor.key),
+        },
+        { kind: 'divider', id: 'div-1' },
+        {
+          id: 'edit',
+          label: 'Edit monitor...',
+          shortcut: 'E',
+          icon: Edit3,
+          disabled: monitor.source === 'yaml',
+          ...(monitor.source === 'yaml' ? { badge: 'koru.yml' } : {}),
+          onSelect: () => openEditMonitorForm(monitor.key),
+        },
+        {
+          id: 'copy-yaml',
+          label: 'Copy koru.yml snippet',
+          icon: Copy,
+          onSelect: () => {
+            void navigator.clipboard?.writeText(toKoruYamlSnippet(monitor));
+            pushToast(
+              'info',
+              `Copied koru.yml snippet for "${monitor.key}" to clipboard.`,
+            );
+          },
+        },
+      ];
+
+      if (cliCmd !== null) {
+        items.push({
+          id: 'copy-cli',
+          label: 'Copy CLI check command',
+          icon: Terminal,
+          onSelect: () => {
+            void navigator.clipboard?.writeText(cliCmd);
+            pushToast(
+              'info',
+              `Copied CLI probe command for "${monitor.key}" to clipboard.`,
+            );
+          },
+        });
+      }
+
+      if (monitor.source === 'ui') {
+        items.push(
+          { kind: 'divider', id: 'div-2' },
+          {
+            id: 'archive',
+            label: 'Archive monitor',
+            icon: Trash2,
+            danger: true,
+            onSelect: () => archiveMonitor(monitor.key),
+          },
+        );
+      }
+
+      setContextMenu({
+        x: event.clientX,
+        y: event.clientY,
+        title: `${monitor.project} · ${monitor.name}`,
+        items,
+      });
+    },
+    [
+      archiveMonitor,
+      openEditMonitorForm,
+      pushToast,
+      runCheckNow,
+      setSelectedMonitorKey,
+      simulateOutageTransition,
+      toggleMaintenanceMonitor,
+      togglePauseMonitor,
+    ],
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -247,7 +394,6 @@ export function MonitorsPage() {
   const pausedCount = filteredMonitors.filter(
     (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
   ).length;
-  const primaryDownMonitor = downMonitors[0] ?? null;
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
@@ -305,32 +451,7 @@ export function MonitorsPage() {
           </div>
         </div>
 
-        {/* Conditional Triage Callout: Only visible when an active outage exists */}
-        {primaryDownMonitor !== null &&
-        selectedMonitorKey !== primaryDownMonitor.key ? (
-          <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#141518]/90 px-6 py-2.5 text-[13px]">
-            <div className="flex min-w-0 items-center gap-3">
-              <StatusDot state="DOWN" pulse />
-              <span className="font-medium text-[#EDEDEF]">
-                {primaryDownMonitor.project} · {primaryDownMonitor.name}
-              </span>
-              <span className="truncate text-[#8A8F98]">
-                {primaryDownMonitor.lastDiagnostic ??
-                  'Endpoint is not responding'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedMonitorKey(primaryDownMonitor.key)}
-              className="ml-4 inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-[#EDEDEF] hover:underline"
-            >
-              <span>Inspect</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : null}
-
-        {/* Filter Tabs + Grouping Switcher */}
+        {/* Filter Tabs + Custom Grouping Dropdown */}
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
           <div className="flex items-center gap-1.5">
             {(
@@ -359,28 +480,14 @@ export function MonitorsPage() {
           </div>
 
           <div className="flex items-center gap-5">
-            <div className="flex items-center gap-1 rounded-[5px] border border-white/[0.06] bg-[#08090A] p-0.5 text-[12px]">
-              {(
-                [
-                  { id: 'project', label: 'By project' },
-                  { id: 'layer', label: 'By layer' },
-                  { id: 'flat', label: 'Flat' },
-                ] as const
-              ).map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setGroupingMode(mode.id)}
-                  className={`rounded-[4px] px-2 py-0.5 font-medium transition-colors ${
-                    groupingMode === mode.id
-                      ? 'bg-[#141518] text-[#EDEDEF]'
-                      : 'text-[#62666D] hover:text-[#8A8F98]'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
+            <CustomSelect<GroupingMode>
+              ariaLabel="Grouping mode"
+              size="sm"
+              className="w-[152px]"
+              value={groupingMode}
+              options={GROUPING_OPTIONS}
+              onChange={setGroupingMode}
+            />
 
             <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
               <span>30d availability</span>
@@ -470,6 +577,7 @@ export function MonitorsPage() {
                       key === selectedMonitorKey ? null : key,
                     )
                   }
+                  onContextMenu={handleRowContextMenu}
                 />
               ))}
             </div>
@@ -484,7 +592,67 @@ export function MonitorsPage() {
                       <button
                         type="button"
                         onClick={() => toggleSection(section.sectionName)}
-                        className="flex flex-1 items-center gap-2.5 text-left"
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          const items: ContextMenuEntry[] = [
+                            {
+                              id: 'toggle-collapse',
+                              label: isCollapsed
+                                ? 'Expand group'
+                                : 'Collapse group',
+                              icon: isCollapsed ? ChevronRight : ChevronDown,
+                              onSelect: () =>
+                                toggleSection(section.sectionName),
+                            },
+                            {
+                              id: 'run-group',
+                              label: `Run checks on ${section.items.length} endpoints`,
+                              icon: Play,
+                              onSelect: () => {
+                                for (const m of section.items) {
+                                  runCheckNow(m.key);
+                                }
+                                pushToast(
+                                  'info',
+                                  `Executed checks across ${section.items.length} endpoints in "${section.sectionName}".`,
+                                );
+                              },
+                            },
+                          ];
+                          if (groupingMode === 'project') {
+                            items.push(
+                              {
+                                id: 'add-path',
+                                label: 'Add monitored path to project...',
+                                icon: Plus,
+                                onSelect: () =>
+                                  openNewMonitorForm(section.sectionName),
+                              },
+                              {
+                                id: 'filter-proj',
+                                label:
+                                  selectedProjectFilter === section.sectionName
+                                    ? 'Show all projects'
+                                    : 'Filter by this project',
+                                icon: Filter,
+                                onSelect: () =>
+                                  setSelectedProjectFilter(
+                                    selectedProjectFilter ===
+                                      section.sectionName
+                                      ? null
+                                      : section.sectionName,
+                                  ),
+                              },
+                            );
+                          }
+                          setContextMenu({
+                            x: event.clientX,
+                            y: event.clientY,
+                            title: section.sectionName,
+                            items,
+                          });
+                        }}
+                        className="flex h-full flex-1 items-center gap-2.5 text-left"
                       >
                         {isCollapsed ? (
                           <ChevronRight className="h-4 w-4 text-[#62666D]" />
@@ -536,6 +704,7 @@ export function MonitorsPage() {
                                 key === selectedMonitorKey ? null : key,
                               )
                             }
+                            onContextMenu={handleRowContextMenu}
                           />
                         ))
                       : null}
@@ -554,6 +723,11 @@ export function MonitorsPage() {
           onClose={() => setSelectedMonitorKey(null)}
         />
       ) : null}
+
+      <ContextMenuOverlay
+        menu={contextMenu}
+        onClose={() => setContextMenu(null)}
+      />
     </div>
   );
 }
