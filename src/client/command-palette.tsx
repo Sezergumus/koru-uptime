@@ -1,9 +1,10 @@
-// Renders the Cmd/Ctrl+K command palette for searching monitors, running probes, and switching views.
+// Renders the Cmd/Ctrl+K command palette with section headers, project filters, and keyboard footer.
 import {
   Activity,
   AlertTriangle,
   Copy,
   Database,
+  FolderGit2,
   Globe,
   Pause,
   Play,
@@ -40,6 +41,7 @@ export function CommandPalette() {
     demoMode,
     setCommandPaletteOpen,
     setSelectedMonitorKey,
+    setSelectedProjectFilter,
     openNewMonitorForm,
     runCheckNow,
     togglePauseMonitor,
@@ -54,6 +56,16 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const projects = useMemo(() => {
+    const unique = new Set<string>();
+    for (const m of monitors) {
+      if (m.mode !== 'ARCHIVED') {
+        unique.add(m.project);
+      }
+    }
+    return Array.from(unique);
+  }, [monitors]);
 
   useEffect(() => {
     if (isCommandPaletteOpen) {
@@ -152,10 +164,11 @@ export function CommandPalette() {
       {
         id: 'nav-monitors',
         section: 'Actions & Navigation',
-        label: 'Go to Monitors',
+        label: 'Go to All Monitors',
         shortcut: 'G M',
         icon: Activity,
         onSelect: () => {
+          setSelectedProjectFilter(null);
           navigate('/monitors');
           setCommandPaletteOpen(false);
         },
@@ -193,6 +206,25 @@ export function CommandPalette() {
           setCommandPaletteOpen(false);
         },
       },
+    );
+
+    for (const proj of projects) {
+      const count = monitors.filter((m) => m.project === proj).length;
+      list.push({
+        id: `proj-${proj}`,
+        section: 'Projects',
+        label: `Filter project: ${proj}`,
+        subtitle: `${count} monitored paths`,
+        icon: FolderGit2,
+        onSelect: () => {
+          setSelectedProjectFilter(proj);
+          navigate('/monitors');
+          setCommandPaletteOpen(false);
+        },
+      });
+    }
+
+    list.push(
       {
         id: 'env-toggle-sse',
         section: 'Simulation & Datasets',
@@ -257,7 +289,7 @@ export function CommandPalette() {
         id: `mon-${m.key}`,
         section: 'Monitors',
         label: m.name,
-        subtitle: `${m.config.type} · ${m.key}`,
+        subtitle: `${m.project} · ${m.config.type} · ${m.key}`,
         icon: Activity,
         dotState: resolveVisualState(m.health, m.mode),
         onSelect: () => {
@@ -283,6 +315,7 @@ export function CommandPalette() {
     monitors,
     navigate,
     openNewMonitorForm,
+    projects,
     query,
     runCheckNow,
     selectedMonitor,
@@ -290,6 +323,7 @@ export function CommandPalette() {
     setDatasetPreset,
     setDemoMode,
     setLiveStreamEnabled,
+    setSelectedProjectFilter,
     setSelectedMonitorKey,
     simulateOutageTransition,
     toggleMaintenanceMonitor,
@@ -317,7 +351,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative z-10 w-full max-w-[560px] overflow-hidden rounded-[6px] border border-white/[0.1] bg-[#0F1012] text-[#EDEDEF]"
+        className="relative z-10 w-full max-w-[580px] overflow-hidden rounded-[8px] border border-white/[0.1] bg-[#0F1012] text-[#EDEDEF]"
       >
         <div className="flex h-11 items-center border-b border-white/[0.06] px-3.5">
           <Search className="mr-2.5 h-4 w-4 text-[#62666D]" />
@@ -353,59 +387,78 @@ export function CommandPalette() {
                 }
               }
             }}
-            placeholder="Type a command or search monitors..."
-            className="h-full flex-1 bg-transparent text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:outline-none"
+            placeholder="Type a command, project, or endpoint name..."
+            className="h-full flex-1 bg-transparent text-[13.5px] text-[#EDEDEF] placeholder:text-[#62666D] focus:outline-none"
           />
           <kbd className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#62666D]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[360px] overflow-y-auto p-1.5">
+        <div className="max-h-[380px] overflow-y-auto p-1.5">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-[12px] text-[#62666D]">
-              No matching commands or monitors.
+            <div className="py-8 text-center text-[12.5px] text-[#62666D]">
+              No matching commands, projects, or monitors.
             </div>
           ) : (
             items.map((item, idx) => {
               const Icon = item.icon;
               const isSelected = idx === clampedIndex;
+              const prevSection = idx > 0 ? items[idx - 1]?.section : null;
+              const showSectionHeader = item.section !== prevSection;
+
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={item.onSelect}
-                  className={`flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 text-left text-[12.5px] transition-colors ${
-                    isSelected
-                      ? 'bg-[#141518] text-[#EDEDEF]'
-                      : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {item.dotState !== undefined ? (
-                      <StatusDot state={item.dotState} />
-                    ) : (
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-[#62666D]" />
-                    )}
-                    <span className="truncate font-medium text-[#EDEDEF]">
-                      {item.label}
-                    </span>
-                    {item.subtitle ? (
-                      <span className="truncate font-mono-tabular text-[11px] text-[#62666D]">
-                        {item.subtitle}
-                      </span>
-                    ) : null}
-                  </div>
-                  {item.shortcut ? (
-                    <kbd className="ml-2 shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#8A8F98]">
-                      {item.shortcut}
-                    </kbd>
+                <div key={item.id}>
+                  {showSectionHeader ? (
+                    <div className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-wide text-[#62666D] uppercase">
+                      {item.section}
+                    </div>
                   ) : null}
-                </button>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={item.onSelect}
+                    className={`flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 text-left text-[12.5px] transition-colors ${
+                      isSelected
+                        ? 'bg-[#141518] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {item.dotState !== undefined ? (
+                        <StatusDot state={item.dotState} />
+                      ) : (
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#62666D]" />
+                      )}
+                      <span className="truncate font-medium text-[#EDEDEF]">
+                        {item.label}
+                      </span>
+                      {item.subtitle ? (
+                        <span className="truncate font-mono-tabular text-[11px] text-[#62666D]">
+                          {item.subtitle}
+                        </span>
+                      ) : null}
+                    </div>
+                    {item.shortcut ? (
+                      <kbd className="ml-2 shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#8A8F98]">
+                        {item.shortcut}
+                      </kbd>
+                    ) : null}
+                  </button>
+                </div>
               );
             })
           )}
+        </div>
+
+        {/* Footer keyboard hints */}
+        <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#0B0C0E] px-3.5 py-2 text-[11.5px] text-[#62666D]">
+          <span>
+            <kbd className="font-mono-tabular text-[#8A8F98]">↑↓</kbd> navigate
+            · <kbd className="font-mono-tabular text-[#8A8F98]">↵</kbd> select ·{' '}
+            <kbd className="font-mono-tabular text-[#8A8F98]">esc</kbd> close
+          </span>
+          <span className="font-mono-tabular">{items.length} results</span>
         </div>
       </div>
     </div>

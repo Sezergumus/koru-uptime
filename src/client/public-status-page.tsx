@@ -1,4 +1,5 @@
-// Renders the sanitized public /status page with calm monochrome bars and clear typography.
+// Renders the sanitized public /status page grouped by project with monochrome availability bars.
+import { FolderGit2 } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   formatDurationSeconds,
@@ -18,11 +19,11 @@ export function PublicStatusPage() {
     [incidents, monitors, nowEpoch],
   );
 
-  const groupedMonitors = useMemo(() => {
+  const groupedByProject = useMemo(() => {
     const map = new Map<string, typeof snapshot.monitors>();
     for (const m of snapshot.monitors) {
-      const existing = map.get(m.group) ?? [];
-      map.set(m.group, [...existing, m]);
+      const existing = map.get(m.project) ?? [];
+      map.set(m.project, [...existing, m]);
     }
     return Array.from(map.entries());
   }, [snapshot.monitors]);
@@ -59,30 +60,40 @@ export function PublicStatusPage() {
           <StatusBadge state={bannerDotState} />
         </div>
 
-        {/* Grouped Services */}
+        {/* Grouped Projects & Endpoints */}
         <div className="space-y-5">
-          {groupedMonitors.map(([groupName, groupList]) => (
+          {groupedByProject.map(([projectName, projectList]) => (
             <section
-              key={groupName}
+              key={projectName}
               className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] overflow-hidden"
             >
               <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3">
-                <h2 className="text-[14px] font-medium text-[#EDEDEF]">
-                  {groupName}
-                </h2>
+                <div className="flex items-center gap-2">
+                  <FolderGit2 className="h-3.5 w-3.5 text-[#8A8F98]" />
+                  <h2 className="text-[14px] font-medium text-[#EDEDEF]">
+                    {projectName}
+                  </h2>
+                  <span className="rounded-full bg-white/[0.04] px-2 py-0.5 font-mono-tabular text-[11px] text-[#62666D]">
+                    {projectList.length}{' '}
+                    {projectList.length === 1 ? 'path' : 'paths'}
+                  </span>
+                </div>
                 <span className="text-[12.5px] text-[#62666D]">
                   90-day availability
                 </span>
               </div>
 
               <div className="divide-y divide-white/[0.06]">
-                {groupList.map((m) => (
+                {projectList.map((m) => (
                   <div key={m.key} className="px-5 py-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <StatusDot state={m.state} pulse={m.state === 'DOWN'} />
                         <span className="text-[14px] font-medium text-[#EDEDEF]">
                           {m.name}
+                        </span>
+                        <span className="font-mono-tabular text-[11px] text-[#62666D]">
+                          {m.protocol === 'HEARTBEAT' ? 'CRON' : m.protocol}
                         </span>
                       </div>
                       <span className="font-mono-tabular text-[13px] text-[#8A8F98]">
