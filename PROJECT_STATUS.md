@@ -5,7 +5,7 @@ Last updated: 2026-11-10.
 ## Saved checkpoint
 
 - Completed through Phase 1, step 6 (probes, `koru check`, SQLite storage/ownership, scheduler/state-machine/write-buffer engine, roll-ups/retention, strict YAML validation, `koru validate`, atomic idempotent YAML sync, and `koru run`), plus the mock-driven web UI in `src/client/`.
-- Latest verification is recorded below; the implementation now includes 177 source tests, 8 compiled tests, and a production Vite client build (`dist/client/`).
+- Latest verification is recorded below; the implementation now includes 178 source tests, 8 compiled tests, and a production Vite client build (`dist/client/`).
 - Next backend implementation starts at Phase 2: the durable notification outbox, encrypted secret storage, notification delivery, heartbeats, and the authenticated HTTP server (`koru serve`) to connect the UI to live storage.
 - On a request to continue, read `AGENTS.md` and this file, inspect the current working tree, and resume the next milestone below.
 - The repository has commits (one per meaningful piece, Conventional Commits). Nothing has been pushed or published.
@@ -53,17 +53,17 @@ Last updated: 2026-11-10.
 - Added offline tests: config validation/redaction, validate CLI (including a no-SQLite/no-file hook), sync idempotence/history/ownership/rollback/paging against real SQLite, in-process `run` with injected signals (persistence, redaction, rerun, ownership, UI collision, retention mapping, output format, multi-monitor DOWN incident), and compiled validate/run tests.
 - Implemented the mock-driven web UI (`src/client/`) with Vite, React, React Router, and Tailwind CSS:
   - Configured isolated frontend TypeScript checking (`tsconfig.client.json`) and static asset bundling (`dist/client/`), keeping runtime dependencies restricted to `better-sqlite3` and `yaml`.
-  - Added client domain models, deterministic 18-monitor and 220-monitor scale datasets with 90-day daily and 24-hour hourly roll-up buckets, time-weighted uptime math (`UP / (UP + DEGRADED + DOWN)`, excluding unobserved/inactive gaps), YAML/CLI/heartbeat `curl` snippet generators, and public `/status` target/secret sanitization (`test/clientModel.test.ts`).
-  - Added an interactive client store with simulated in-place SSE check updates, `koru.yml` ownership guards (`409 Conflict` when attempting to edit or pause YAML-owned monitors while permitting immediate probes), `DEMO_MODE` (`403 Forbidden` mutation guard), anti-flapping transition simulation, and dataset preset switching (`Default 18`, `Scale 220`, `First-run empty`, `Loading skeletons`).
-  - Built the dense `38px` monitor list, `420px` right-side inspector drawer (overview, 24h exact p95 sparkline, phase timings, raw checks, incidents, and YAML/CLI snippets), slide-over monitor creation/editing drawer with live `koru.yml` preview, incidents timeline and inspector, engine/SQLite/outbox settings view, sanitized public `/status` page with JSON payload inspection, `Cmd/Ctrl+K` command palette, and keyboard navigation (`J/K`, `Enter`, `Esc`, `N`, `R`, `P`, `E`, `/`, `G M/I/S/P`, `?`).
+  - Added client domain models (`project` and `group` dimensions for multi-path project grouping), deterministic 18-monitor and 220-monitor scale datasets with 90-day daily and 24-hour hourly roll-up buckets, time-weighted uptime math (`UP / (UP + DEGRADED + DOWN)`, excluding unobserved/inactive gaps), clean target formatting, YAML/CLI/heartbeat `curl` snippet generators, and public `/status` target/secret sanitization (`test/clientModel.test.ts`).
+  - Added an interactive client store with simulated in-place SSE check updates, `koru.yml` ownership guards (`409 Conflict` when attempting to edit or pause YAML-owned monitors while permitting immediate probes), `DEMO_MODE` (`403 Forbidden` mutation guard), anti-flapping transition simulation, project filtering, and dataset preset switching (`Default 18`, `Scale 220`, `First-run empty`, `Loading skeletons`).
+  - Built the inset workspace frame with left sidebar project switcher, collapsible project-grouped monitor list (`By project` / `By layer` / `Flat`) with `+ Add path` per project, `450px` right-side inspector drawer (segmented `Overview` and `Configuration & CLI`, 24h SVG p95 latency sparkline, 90d monochrome coverage bar, recent checks, and previous/next monitor navigation), slide-over monitor creation/editing drawer, incidents timeline, engine/SQLite/outbox settings view, project-grouped sanitized public `/status` page, `Cmd/Ctrl+K` command palette with section headers, and keyboard navigation (`J/K`, `Enter`, `Esc`, `N`, `R`, `P`, `E`, `/`, `G M/I/S/P`, `?`).
 
 ## Verification evidence
 
 Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the mock web UI in `src/client/`):
 
-- `pnpm lint`: passed (90 files).
+- `pnpm lint`: passed (91 files).
 - `pnpm typecheck`: passed (`tsc --noEmit` and `tsc -p tsconfig.client.json --noEmit`).
-- `pnpm test`: 177 passed, none failed or skipped.
+- `pnpm test`: 178 passed, none failed or skipped.
 - `pnpm build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`).
 - `pnpm test:dist`: 8 passed, none failed or skipped.
 
