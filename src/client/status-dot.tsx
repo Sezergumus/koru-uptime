@@ -1,4 +1,4 @@
-// Renders semantic health status dots and badges strictly reserved for monitor state.
+// Renders semantic health status dots and quiet status labels.
 import type { MonitorHealth, MonitorMode } from '../shared/storageTypes.ts';
 
 export type VisualState =
@@ -31,50 +31,33 @@ const DOT_COLOR_MAP: Record<VisualState, string> = {
   UNKNOWN: 'bg-[#62666D]',
 };
 
-const BADGE_STYLE_MAP: Record<
+const STATE_LABEL_MAP: Record<
   VisualState,
-  {
-    readonly text: string;
-    readonly border: string;
-    readonly bg: string;
-    readonly label: string;
-  }
+  { readonly text: string; readonly label: string }
 > = {
   UP: {
-    text: 'text-[#10B981]',
-    border: 'border-[#10B981]/25',
-    bg: 'bg-[#10B981]/10',
-    label: 'UP',
+    text: 'text-[#8A8F98]',
+    label: 'Operational',
   },
   DEGRADED: {
     text: 'text-[#F59E0B]',
-    border: 'border-[#F59E0B]/25',
-    bg: 'bg-[#F59E0B]/10',
-    label: 'DEGRADED',
+    label: 'Degraded',
   },
   DOWN: {
     text: 'text-[#EF4444]',
-    border: 'border-[#EF4444]/30',
-    bg: 'bg-[#EF4444]/10',
-    label: 'DOWN',
+    label: 'Down',
   },
   MAINTENANCE: {
-    text: 'text-[#6366F1]',
-    border: 'border-[#6366F1]/30',
-    bg: 'bg-[#6366F1]/10',
-    label: 'MAINTENANCE',
+    text: 'text-[#8A8F98]',
+    label: 'Maintenance',
   },
   PAUSED: {
-    text: 'text-[#8A8F98]',
-    border: 'border-white/[0.08]',
-    bg: 'bg-white/[0.03]',
-    label: 'PAUSED',
+    text: 'text-[#62666D]',
+    label: 'Paused',
   },
   UNKNOWN: {
-    text: 'text-[#8A8F98]',
-    border: 'border-white/[0.08]',
-    bg: 'bg-white/[0.03]',
-    label: 'UNKNOWN',
+    text: 'text-[#62666D]',
+    label: 'Pending',
   },
 };
 
@@ -90,9 +73,9 @@ export function StatusDot(props: {
     <span
       className={`relative inline-flex shrink-0 items-center justify-center ${sizeClass}`}
     >
-      {props.pulse && (props.state === 'DOWN' || props.state === 'DEGRADED') ? (
+      {props.pulse && props.state === 'DOWN' ? (
         <span
-          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-55 ${dotColor}`}
+          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-50 ${dotColor}`}
         />
       ) : null}
       <span
@@ -106,16 +89,16 @@ export function StatusBadge(props: {
   readonly state: VisualState;
   readonly pulse?: boolean;
 }) {
-  const style = BADGE_STYLE_MAP[props.state];
+  const info = STATE_LABEL_MAP[props.state];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[4px] border px-1.5 py-0.5 font-mono-tabular text-[11px] font-medium tracking-wide ${style.border} ${style.bg} ${style.text}`}
+      className={`inline-flex items-center gap-2 text-[13px] font-medium ${info.text}`}
     >
       <StatusDot
         state={props.state}
         pulse={props.pulse ?? props.state === 'DOWN'}
       />
-      <span>{style.label}</span>
+      <span>{info.label}</span>
     </span>
   );
 }

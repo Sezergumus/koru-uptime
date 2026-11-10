@@ -1,13 +1,11 @@
-// Renders the primary Monitors screen with keyboard navigation, filters, skeleton rows, and teaching empty state.
-import { FileCode, Plus, Search, Terminal } from 'lucide-react';
+// Renders the Monitors view with a clean header, simple filter tabs, and comfortable 46px rows.
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CopyButton } from './copy-button.tsx';
 import { MonitorInspector } from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
-import type { ClientProtocol } from './types.ts';
 
-type HealthFilter = 'all' | 'attention' | 'active' | 'inactive';
+type HealthFilter = 'all' | 'issues' | 'paused';
 
 const SKELETON_ROW_KEYS = [
   'sk-1',
@@ -18,16 +16,11 @@ const SKELETON_ROW_KEYS = [
   'sk-6',
   'sk-7',
   'sk-8',
-  'sk-9',
-  'sk-10',
-  'sk-11',
-  'sk-12',
 ] as const;
 
 export function MonitorsPage() {
   const {
     monitors,
-    nowEpoch,
     datasetPreset,
     selectedMonitorKey,
     selectedMonitor,
@@ -45,55 +38,36 @@ export function MonitorsPage() {
   } = useMonitorStore();
 
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all');
-  const [protocolFilter, setProtocolFilter] = useState<'ALL' | ClientProtocol>(
-    'ALL',
-  );
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'yaml' | 'ui'>(
-    'all',
-  );
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredMonitors = useMemo(() => {
     const q = query.trim().toLowerCase();
     return monitors.filter((m) => {
-      if (healthFilter === 'attention') {
-        const needsAttention =
+      if (healthFilter === 'issues') {
+        const hasIssue =
           m.mode === 'ACTIVE' &&
           (m.health === 'DOWN' || m.health === 'DEGRADED');
-        if (!needsAttention) {
+        if (!hasIssue) {
           return false;
         }
-      } else if (healthFilter === 'active') {
-        if (m.mode !== 'ACTIVE') {
-          return false;
-        }
-      } else if (healthFilter === 'inactive') {
+      } else if (healthFilter === 'paused') {
         if (m.mode !== 'PAUSED' && m.mode !== 'MAINTENANCE') {
           return false;
         }
       }
 
-      if (protocolFilter !== 'ALL' && m.config.type !== protocolFilter) {
-        return false;
-      }
-
-      if (sourceFilter !== 'all' && m.source !== sourceFilter) {
-        return false;
-      }
-
       if (q.length > 0) {
         const hay =
-          `${m.name} ${m.key} ${m.group} ${m.config.type}`.toLowerCase();
+          `${m.name} ${m.key} ${m.group} ${m.config.type} ${m.source}`.toLowerCase();
         if (!hay.includes(q)) {
           return false;
         }
       }
       return true;
     });
-  }, [healthFilter, monitors, protocolFilter, query, sourceFilter]);
+  }, [healthFilter, monitors, query]);
 
-  // Keyboard navigation for list rows: J/K, Enter, Esc, R, P, E, and / to focus search.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -192,226 +166,154 @@ export function MonitorsPage() {
     togglePauseMonitor,
   ]);
 
-  const attentionCount = monitors.filter(
-    (m) =>
-      m.mode === 'ACTIVE' && (m.health === 'DOWN' || m.health === 'DEGRADED'),
+  const downCount = monitors.filter(
+    (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
+  ).length;
+  const degradedCount = monitors.filter(
+    (m) => m.mode === 'ACTIVE' && m.health === 'DEGRADED',
+  ).length;
+  const issueCount = downCount + degradedCount;
+  const pausedCount = monitors.filter(
+    (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
   ).length;
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
-      {/* Left/Center Monitor Table Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Filter & Search Subheader */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#08090A] px-4 py-2">
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { id: 'all', label: `All (${monitors.length})` },
-                { id: 'attention', label: `Attention (${attentionCount})` },
-                { id: 'active', label: 'Active' },
-                { id: 'inactive', label: 'Paused / Maint' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setHealthFilter(tab.id)}
-                className={`h-7 rounded-[4px] px-2.5 text-[12px] font-medium transition-colors ${
-                  healthFilter === tab.id
-                    ? 'bg-[#141518] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:bg-[#141518]/50 hover:text-[#EDEDEF]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        {/* Spacious Page Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+              Monitors
+            </h1>
+            <p className="mt-0.5 text-[13px] text-[#8A8F98]">
+              {monitors.length} total
+              {downCount > 0 ? ` · ${downCount} down` : ''}
+              {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Filter by protocol"
-              value={protocolFilter}
-              onChange={(e) =>
-                setProtocolFilter(e.target.value as 'ALL' | ClientProtocol)
-              }
-              className="h-7 rounded-[4px] border border-white/[0.06] bg-[#0F1012] px-2 font-mono-tabular text-[11.5px] text-[#8A8F98] focus:border-white/20 focus:outline-none"
-            >
-              <option value="ALL">All protocols</option>
-              <option value="HTTP">HTTP</option>
-              <option value="TCP">TCP</option>
-              <option value="DNS">DNS</option>
-              <option value="SSL">SSL</option>
-              <option value="HEARTBEAT">HEARTBEAT</option>
-            </select>
-
-            <select
-              aria-label="Filter by ownership source"
-              value={sourceFilter}
-              onChange={(e) =>
-                setSourceFilter(e.target.value as 'all' | 'yaml' | 'ui')
-              }
-              className="h-7 rounded-[4px] border border-white/[0.06] bg-[#0F1012] px-2 font-mono-tabular text-[11.5px] text-[#8A8F98] focus:border-white/20 focus:outline-none"
-            >
-              <option value="all">All sources</option>
-              <option value="yaml">koru.yml</option>
-              <option value="ui">ui-owned</option>
-            </select>
-
+          <div className="flex items-center gap-3">
             <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#62666D]" />
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#62666D]" />
               <input
                 ref={searchInputRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter monitors... (/)"
-                className="h-7 w-[190px] rounded-[4px] border border-white/[0.06] bg-[#0F1012] pl-7 pr-2 text-[12px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
+                className="h-9 w-[230px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-3 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={openNewMonitorForm}
+              className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New monitor</span>
+            </button>
           </div>
         </div>
 
-        {/* Column Headers */}
-        <div className="flex h-7 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/60 px-4 text-[11px] font-medium text-[#62666D]">
-          <div className="flex items-center gap-3">
-            <span className="w-2" />
-            <span className="w-[210px]">Monitor</span>
-            <span className="w-[74px]">Protocol</span>
-            <span>Target / Diagnostic</span>
+        {/* Clean Filter Tabs + Column Labels */}
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All', count: monitors.length },
+                { id: 'issues', label: 'Issues', count: issueCount },
+                { id: 'paused', label: 'Paused', count: pausedCount },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setHealthFilter(tab.id)}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${
+                  healthFilter === tab.id
+                    ? 'bg-[#141518] text-[#EDEDEF]'
+                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                  {tab.count}
+                </span>
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-4">
-            <span className="hidden w-[195px] text-right md:inline-block">
-              90d coverage (time-weighted)
-            </span>
-            <span className="hidden w-[62px] text-right lg:inline-block">
-              Checked
-            </span>
+
+          <div className="flex items-center gap-6 text-[12px] text-[#62666D]">
+            <span className="hidden md:inline">30d availability</span>
             <span className="w-[64px] text-right">Latency</span>
-            <span className="w-6" />
           </div>
         </div>
 
-        {/* Rows List / Skeleton / Empty State */}
+        {/* Monitor List */}
         <div className="flex-1 overflow-y-auto">
           {datasetPreset === 'loading' ? (
             <div>
               {SKELETON_ROW_KEYS.map((rowKey) => (
                 <div
                   key={rowKey}
-                  className="flex h-[38px] items-center justify-between border-b border-white/[0.06] px-4"
+                  className="flex h-[46px] items-center justify-between border-b border-white/[0.06] px-6"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3.5">
                     <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
-                    <span className="h-3 w-40 animate-pulse rounded bg-white/[0.07]" />
-                    <span className="h-4 w-12 animate-pulse rounded bg-white/[0.05]" />
-                    <span className="h-3 w-64 animate-pulse rounded bg-white/[0.04]" />
+                    <span className="h-3.5 w-44 animate-pulse rounded bg-white/[0.07]" />
+                    <span className="h-3.5 w-64 animate-pulse rounded bg-white/[0.04]" />
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="hidden h-3 w-36 animate-pulse rounded bg-white/[0.05] md:inline-block" />
-                    <span className="h-3 w-12 animate-pulse rounded bg-white/[0.07]" />
+                  <div className="flex items-center gap-6">
+                    <span className="hidden h-3.5 w-36 animate-pulse rounded bg-white/[0.05] md:inline-block" />
+                    <span className="h-3.5 w-12 animate-pulse rounded bg-white/[0.07]" />
                   </div>
                 </div>
               ))}
             </div>
           ) : monitors.length === 0 ? (
-            /* Teaching First-Run Empty State */
-            <div className="mx-auto max-w-2xl p-8 space-y-6">
+            <div className="mx-auto max-w-lg py-16 px-6 text-center space-y-4">
               <div className="space-y-1.5">
-                <h2 className="text-[15px] font-semibold text-[#EDEDEF]">
-                  No monitors configured yet
+                <h2 className="text-[16px] font-semibold text-[#EDEDEF]">
+                  No monitors configured
                 </h2>
-                <p className="text-[12.5px] text-[#8A8F98]">
-                  Start probing HTTP, TCP, DNS, or verified TLS targets from the
-                  UI, or sync a declarative{' '}
-                  <code className="font-mono-tabular text-[#EDEDEF]">
-                    koru.yml
-                  </code>{' '}
-                  file.
+                <p className="text-[13.5px] text-[#8A8F98]">
+                  Create an HTTP, TCP, DNS, SSL, or heartbeat monitor, or load
+                  the sample infrastructure dataset.
                 </p>
               </div>
-
-              <div className="grid gap-3">
-                <div className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-4 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDEF]">
-                      <Plus className="h-4 w-4 text-[#10B981]" />
-                      <span>1. Add an HTTP, TCP, DNS, or SSL monitor</span>
-                    </div>
-                    <p className="text-[12px] text-[#8A8F98]">
-                      Starts with opinionated defaults: 60s interval, 10s
-                      timeout, 3-failure confirmation.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDatasetPreset('default')}
-                      className="h-7 rounded-[4px] border border-white/[0.08] px-2.5 text-[11.5px] text-[#8A8F98] hover:text-[#EDEDEF]"
-                    >
-                      Load sample stack
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openNewMonitorForm}
-                      className="h-7 rounded-[4px] bg-[#EDEDEF] px-3 text-[11.5px] font-medium text-[#08090A]"
-                    >
-                      New monitor (N)
-                    </button>
-                  </div>
-                </div>
-
-                <div className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDEF]">
-                      <FileCode className="h-4 w-4 text-[#8A8F98]" />
-                      <span>2. Or sync declaratively from koru.yml</span>
-                    </div>
-                    <CopyButton
-                      value={
-                        'version: 1\nmonitors:\n  - key: api-health\n    name: API Health\n    type: HTTP\n    url: https://example.com/health\n    expected_status: 200'
-                      }
-                      label="Copy koru.yml"
-                    />
-                  </div>
-                  <pre className="rounded-[4px] border border-white/[0.06] bg-[#08090A] p-2.5 font-mono-tabular text-[11px] text-[#8A8F98]">
-                    {`koru validate --config koru.yml\nkoru run --config koru.yml --data-dir ./data`}
-                  </pre>
-                </div>
-
-                <div className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 text-[13px] font-medium text-[#EDEDEF]">
-                      <Terminal className="h-4 w-4 text-[#8A8F98]" />
-                      <span>3. Or send a cron heartbeat check-in</span>
-                    </div>
-                    <CopyButton
-                      value="curl -fsS -m 10 --retry 3 -X POST https://status.internal.example.com/api/heartbeat/hb_live_token"
-                      label="Copy curl"
-                    />
-                  </div>
-                  <pre className="overflow-x-auto rounded-[4px] border border-white/[0.06] bg-[#08090A] p-2.5 font-mono-tabular text-[11px] text-[#8A8F98]">
-                    curl -fsS -m 10 --retry 3 -X POST
-                    https://status.internal.example.com/api/heartbeat/hb_live_token
-                  </pre>
-                </div>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDatasetPreset('default')}
+                  className="h-9 rounded-[6px] border border-white/[0.1] bg-[#0F1012] px-4 text-[13px] font-medium text-[#EDEDEF] hover:bg-[#141518]"
+                >
+                  Load sample monitors
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewMonitorForm}
+                  className="h-9 rounded-[6px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A]"
+                >
+                  New monitor
+                </button>
               </div>
             </div>
           ) : filteredMonitors.length === 0 ? (
-            <div className="p-10 text-center space-y-2">
-              <div className="text-[13px] font-medium text-[#EDEDEF]">
-                No monitors match the current filter
+            <div className="py-16 text-center space-y-3">
+              <div className="text-[14px] text-[#8A8F98]">
+                No monitors match the current filter.
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setHealthFilter('all');
-                  setProtocolFilter('ALL');
-                  setSourceFilter('all');
                   setQuery('');
                 }}
-                className="h-7 rounded-[4px] border border-white/[0.08] bg-[#0F1012] px-3 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+                className="h-8 rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3.5 text-[13px] text-[#EDEDEF]"
               >
-                Reset filters
+                Clear filters
               </button>
             </div>
           ) : (
@@ -422,9 +324,11 @@ export function MonitorsPage() {
                   monitor={monitor}
                   isSelected={monitor.key === selectedMonitorKey}
                   isFlashed={flashedKeys.has(monitor.key)}
-                  nowEpoch={nowEpoch}
-                  onSelect={(key) => setSelectedMonitorKey(key)}
-                  onRunCheck={(key) => runCheckNow(key)}
+                  onSelect={(key) =>
+                    setSelectedMonitorKey(
+                      key === selectedMonitorKey ? null : key,
+                    )
+                  }
                 />
               ))}
             </div>
@@ -432,7 +336,7 @@ export function MonitorsPage() {
         </div>
       </div>
 
-      {/* Right-Side 420px Inspector Drawer */}
+      {/* Right-Side Inspector Drawer (only open when a monitor is selected) */}
       {selectedMonitor !== null ? (
         <MonitorInspector
           monitor={selectedMonitor}

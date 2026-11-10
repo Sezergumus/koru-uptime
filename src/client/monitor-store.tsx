@@ -105,7 +105,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [demoMode, setDemoMode] = useState<boolean>(false);
   const [selectedMonitorKey, setSelectedMonitorKey] = useState<string | null>(
-    'billing-webhook-worker',
+    null,
   );
   const [isCommandPaletteOpen, setCommandPaletteOpen] =
     useState<boolean>(false);
@@ -150,12 +150,12 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       setDatasetPresetState(preset);
       if (preset === 'default') {
         setMonitors(INITIAL_MONITORS);
-        setSelectedMonitorKey('billing-webhook-worker');
+        setSelectedMonitorKey(null);
         notify('info', 'Loaded default dataset (18 infrastructure monitors).');
       } else if (preset === 'scale-220') {
         const large = createStressMonitors(220);
         setMonitors(large);
-        setSelectedMonitorKey(large[0]?.key ?? null);
+        setSelectedMonitorKey(null);
         notify(
           'info',
           'Loaded 220-monitor scale dataset with 90-day coverage history.',
