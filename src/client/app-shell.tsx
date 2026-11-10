@@ -14,6 +14,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ContextMenuOverlay, type ContextMenuState } from './context-menu.tsx';
+import { computeTimeWeightedUptimePct, formatUptimePct } from './formatters.ts';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusDot, type VisualState } from './status-dot.tsx';
 import { ToastViewport } from './toast-viewport.tsx';
@@ -22,6 +23,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const {
     monitors,
     incidents,
+    telemetry,
     selectedProjectFilter,
     isCommandPaletteOpen,
     isShortcutsOpen,
@@ -50,6 +52,11 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const openIncidentCount = incidents.filter(
     (inc) => inc.resolvedAt === null,
   ).length;
+
+  const overallUptimePct = useMemo(() => {
+    const allBuckets = monitors.flatMap((m) => m.dailyRollups);
+    return computeTimeWeightedUptimePct(allBuckets);
+  }, [monitors]);
 
   const projectSummaries = useMemo(() => {
     const map = new Map<
@@ -378,6 +385,23 @@ export function AppShell(props: { readonly children: ReactNode }) {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Mini System Summary Widget */}
+        <div className="mx-0.5 mb-2.5 rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-2.5 space-y-1.5">
+          <div className="flex items-center justify-between text-[11.5px]">
+            <span className="font-medium text-[#8A8F98]">90d Availability</span>
+            <span className="font-mono-tabular font-medium text-[#EDEDEF]">
+              {formatUptimePct(overallUptimePct)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[#62666D]">
+            <span>
+              {monitors.length} probes · {telemetry.schedulerConcurrencyLimit}{' '}
+              workers
+            </span>
+            <span>{telemetry.rssMb.toFixed(0)} MB</span>
           </div>
         </div>
 

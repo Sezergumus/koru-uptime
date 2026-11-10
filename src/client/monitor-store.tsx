@@ -40,6 +40,8 @@ export type MonitorFormDraft = {
   readonly publishedOnStatusPage: boolean;
 };
 
+export type DensityMode = 'comfortable' | 'compact';
+
 export type ToastItem = {
   readonly id: number;
   readonly kind: 'info' | 'warning' | 'error';
@@ -57,16 +59,22 @@ type MonitorStoreValue = {
   readonly datasetPreset: DatasetPreset;
   readonly liveStreamEnabled: boolean;
   readonly demoMode: boolean;
+  readonly densityMode: DensityMode;
   readonly selectedProjectFilter: string | null;
   readonly defaultProjectForNew: string | null;
   readonly selectedMonitorKey: string | null;
   readonly selectedMonitor: ClientMonitor | null;
+  readonly selectedMonitorKeys: ReadonlySet<string>;
   readonly isCommandPaletteOpen: boolean;
   readonly isShortcutsOpen: boolean;
   readonly isNewMonitorOpen: boolean;
   readonly editingMonitor: ClientMonitor | null;
   readonly flashedKeys: ReadonlySet<string>;
   readonly toasts: readonly ToastItem[];
+  readonly setDensityMode: (mode: DensityMode) => void;
+  readonly toggleSelectMonitorKey: (key: string) => void;
+  readonly selectAllMonitorKeys: (keys: readonly string[]) => void;
+  readonly clearMonitorSelection: () => void;
   readonly setSelectedProjectFilter: (project: string | null) => void;
   readonly setSelectedMonitorKey: (key: string | null) => void;
   readonly setCommandPaletteOpen: (open: boolean) => void;
@@ -84,6 +92,8 @@ type MonitorStoreValue = {
   ) => void;
   readonly dismissToast: (id: number) => void;
   readonly runCheckNow: (key: string) => void;
+  readonly runBatchChecks: (keys: readonly string[]) => void;
+  readonly toggleBatchPause: (keys: readonly string[], pause: boolean) => void;
   readonly togglePauseMonitor: (key: string) => void;
   readonly toggleMaintenanceMonitor: (key: string) => void;
   readonly togglePublishMonitor: (key: string) => void;
@@ -114,6 +124,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     useState<DatasetPreset>('default');
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [demoMode, setDemoMode] = useState<boolean>(false);
+  const [densityMode, setDensityMode] = useState<DensityMode>('comfortable');
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<
     string | null
   >(null);
@@ -123,6 +134,9 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [selectedMonitorKey, setSelectedMonitorKey] = useState<string | null>(
     null,
   );
+  const [selectedMonitorKeys, setSelectedMonitorKeys] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [isCommandPaletteOpen, setCommandPaletteOpen] =
     useState<boolean>(false);
   const [isShortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
@@ -208,6 +222,26 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     },
     [notify],
   );
+
+  const toggleSelectMonitorKey = useCallback((key: string) => {
+    setSelectedMonitorKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAllMonitorKeys = useCallback((keys: readonly string[]) => {
+    setSelectedMonitorKeys(new Set(keys));
+  }, []);
+
+  const clearMonitorSelection = useCallback(() => {
+    setSelectedMonitorKeys(new Set());
+  }, []);
 
   const runCheckNow = useCallback(
     (key: string) => {
@@ -435,6 +469,39 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       );
     },
     [guardMutation, monitors, notify, nowEpoch],
+  );
+
+  const runBatchChecks = useCallback(
+    (keys: readonly string[]) => {
+      for (const key of keys) {
+        runCheckNow(key);
+      }
+      notify(
+        'info',
+        `Executed immediate checks across ${keys.length} selected monitors.`,
+      );
+    },
+    [notify, runCheckNow],
+  );
+
+  const toggleBatchPause = useCallback(
+    (keys: readonly string[], pause: boolean) => {
+      for (const key of keys) {
+        const target = monitors.find((m) => m.key === key);
+        if (
+          target &&
+          ((pause && target.mode !== 'PAUSED') ||
+            (!pause && target.mode === 'PAUSED'))
+        ) {
+          togglePauseMonitor(key);
+        }
+      }
+      notify(
+        'info',
+        `${pause ? 'Paused' : 'Resumed'} ${keys.length} selected monitors.`,
+      );
+    },
+    [monitors, notify, togglePauseMonitor],
   );
 
   const toggleMaintenanceMonitor = useCallback(
@@ -932,16 +999,22 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       datasetPreset,
       liveStreamEnabled,
       demoMode,
+      densityMode,
       selectedProjectFilter,
       defaultProjectForNew,
       selectedMonitorKey,
       selectedMonitor,
+      selectedMonitorKeys,
       isCommandPaletteOpen,
       isShortcutsOpen,
       isNewMonitorOpen,
       editingMonitor,
       flashedKeys,
       toasts,
+      setDensityMode,
+      toggleSelectMonitorKey,
+      selectAllMonitorKeys,
+      clearMonitorSelection,
       setSelectedProjectFilter,
       setSelectedMonitorKey,
       setCommandPaletteOpen,
@@ -955,6 +1028,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       pushToast: notify,
       dismissToast,
       runCheckNow,
+      runBatchChecks,
+      toggleBatchPause,
       togglePauseMonitor,
       toggleMaintenanceMonitor,
       togglePublishMonitor,
@@ -966,10 +1041,12 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     [
       archiveMonitor,
       channels,
+      clearMonitorSelection,
       closeMonitorForm,
       datasetPreset,
       defaultProjectForNew,
       demoMode,
+      densityMode,
       dismissToast,
       editingMonitor,
       flashedKeys,
@@ -984,18 +1061,23 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       openEditMonitorForm,
       openNewMonitorForm,
       outbox,
+      runBatchChecks,
       runCheckNow,
       saveMonitor,
+      selectAllMonitorKeys,
       selectedMonitor,
       selectedMonitorKey,
+      selectedMonitorKeys,
       selectedProjectFilter,
       setDatasetPreset,
       simulateOutageTransition,
       telemetry,
       toasts,
+      toggleBatchPause,
       toggleMaintenanceMonitor,
       togglePauseMonitor,
       togglePublishMonitor,
+      toggleSelectMonitorKey,
       triggerTestNotification,
     ],
   );
