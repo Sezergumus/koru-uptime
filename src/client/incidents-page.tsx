@@ -8,6 +8,7 @@ import {
   formatRelativeTime,
   formatUtcTimestamp,
 } from './formatters.ts';
+import { IncidentTimeline } from './incident-timeline.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusDot } from './status-dot.tsx';
 
@@ -98,6 +99,16 @@ export function IncidentsPage() {
             <span className="w-[84px] text-right">Started</span>
           </div>
         </div>
+
+        {/* Visual Cascade Gantt Timeline */}
+        <IncidentTimeline
+          incidents={incidents}
+          nowEpoch={nowEpoch}
+          selectedIncidentId={selectedIncidentId}
+          onSelectIncident={(id) =>
+            setSelectedIncidentId((prev) => (prev === id ? null : id))
+          }
+        />
 
         {/* Incident Rows */}
         <div
