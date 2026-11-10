@@ -25,6 +25,7 @@ import {
   toKoruCheckCommand,
   toKoruYamlSnippet,
 } from './formatters.ts';
+import { LatencyPercentileBar } from './latency-percentile-bar.tsx';
 import { LatencySparkline } from './latency-sparkline.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { resolveVisualState, StatusBadge, StatusDot } from './status-dot.tsx';
@@ -250,6 +251,12 @@ export function MonitorInspector(props: {
 
             {/* 24-hour SVG Latency Sparkline */}
             <LatencySparkline buckets={monitor.hourlyRollups} />
+
+            {/* Latency Percentile Distribution (p50 / p90 / p95 / p99) */}
+            <LatencyPercentileBar
+              samples={monitor.recentChecks}
+              fallbackP95={monitor.hourlyP95Ms}
+            />
 
             {/* Recent Checks */}
             <div className="space-y-2.5">

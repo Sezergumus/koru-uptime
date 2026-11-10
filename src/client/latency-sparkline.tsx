@@ -32,6 +32,10 @@ export function LatencySparkline(props: {
   const range = Math.max(maxVal - minVal * 0.7, 10);
   const baseMin = Math.max(0, minVal * 0.7);
 
+  const baseline =
+    values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length);
+  const spikeThreshold = Math.max(baseline * 1.6, 50);
+
   const points = values.map((val, idx) => {
     const x =
       buckets.length <= 1 ? width / 2 : (idx / (buckets.length - 1)) * width;
@@ -40,7 +44,12 @@ export function LatencySparkline(props: {
       height -
       padBottom -
       Math.min(1, Math.max(0.05, normalized)) * usableHeight;
-    return { x, y, val, bucket: buckets[idx] };
+    const bucket = buckets[idx];
+    const hasError =
+      bucket !== undefined &&
+      (bucket.counts.DOWN > 0 || bucket.counts.DEGRADED > 0);
+    const isSpike = val >= spikeThreshold || hasError;
+    return { x, y, val, bucket, isSpike, hasError };
   });
 
   const polylinePoints = points
@@ -61,6 +70,11 @@ export function LatencySparkline(props: {
         </span>
         {hoveredPoint?.bucket ? (
           <span className="font-mono-tabular text-[12px] text-[#EDEDEF]">
+            {hoveredPoint.isSpike ? (
+              <span className="mr-1.5 font-medium text-amber-400">
+                Spike {formatLatencyMs(hoveredPoint.val)}
+              </span>
+            ) : null}
             {formatUtcTimestamp(hoveredPoint.bucket.bucketStart).slice(11, 16)}{' '}
             UTC · p95 {formatLatencyMs(hoveredPoint.bucket.p95)}
             {hoveredPoint.bucket.avgMs !== null
@@ -81,7 +95,7 @@ export function LatencySparkline(props: {
           preserveAspectRatio="none"
           className="h-full w-full overflow-visible"
         >
-          <title>24-hour p95 latency trend</title>
+          <title>24-hour p95 latency trend with anomaly indicators</title>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#EDEDEF" stopOpacity="0.14" />
@@ -108,6 +122,27 @@ export function LatencySparkline(props: {
             strokeLinejoin="round"
             points={polylinePoints}
           />
+
+          {/* Anomaly & Spike highlight beacons */}
+          {points
+            .filter((p) => p.isSpike)
+            .map((p) => (
+              <g key={p.bucket?.bucketStart}>
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r="5"
+                  fill={p.hasError ? '#EF4444' : '#F59E0B'}
+                  fillOpacity="0.28"
+                />
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r="2.5"
+                  fill={p.hasError ? '#EF4444' : '#F59E0B'}
+                />
+              </g>
+            ))}
 
           {hoveredPoint ? (
             <g>
