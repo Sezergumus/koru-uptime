@@ -8,13 +8,25 @@ import { type MonitorFormDraft, useMonitorStore } from './monitor-store.tsx';
 import type { ClientMonitorConfig, ClientProtocol } from './types.ts';
 
 export function MonitorFormDrawer() {
-  const { isNewMonitorOpen, editingMonitor, closeMonitorForm, saveMonitor } =
-    useMonitorStore();
+  const {
+    monitors,
+    isNewMonitorOpen,
+    editingMonitor,
+    defaultProjectForNew,
+    closeMonitorForm,
+    saveMonitor,
+  } = useMonitorStore();
 
   const isOpen = isNewMonitorOpen || editingMonitor !== null;
 
+  const existingProjects = useMemo(
+    () => Array.from(new Set(monitors.map((m) => m.project))),
+    [monitors],
+  );
+
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
+  const [project, setProject] = useState('Storefront & Checkout');
   const [group, setGroup] = useState('Core API');
   const [protocol, setProtocol] = useState<ClientProtocol>('HTTP');
   const [url, setUrl] = useState('https://api.internal.acme.dev/healthz');
@@ -39,6 +51,7 @@ export function MonitorFormDrawer() {
     if (editingMonitor) {
       setKey(editingMonitor.key);
       setName(editingMonitor.name);
+      setProject(editingMonitor.project);
       setGroup(editingMonitor.group);
       setProtocol(editingMonitor.config.type);
       setIntervalSeconds(String(editingMonitor.intervalSeconds));
@@ -85,7 +98,8 @@ export function MonitorFormDrawer() {
       setFormError(null);
     } else if (isNewMonitorOpen) {
       setKey('payments-ledger-api');
-      setName('Payments Ledger API');
+      setName('Payments Ledger (/v1/ledger/ready)');
+      setProject(defaultProjectForNew ?? 'Billing & Ledger');
       setGroup('Core API');
       setProtocol('HTTP');
       setUrl('https://payments.internal.acme.dev/healthz');
@@ -106,7 +120,7 @@ export function MonitorFormDrawer() {
       setPublishedOnStatusPage(true);
       setFormError(null);
     }
-  }, [editingMonitor, isNewMonitorOpen]);
+  }, [defaultProjectForNew, editingMonitor, isNewMonitorOpen]);
 
   const builtConfig = useMemo<ClientMonitorConfig>(() => {
     const parsedTimeout = Math.max(
@@ -218,6 +232,7 @@ export function MonitorFormDrawer() {
     const draft: MonitorFormDraft = {
       key,
       name,
+      project,
       group,
       config: builtConfig,
       intervalSeconds: Math.max(1, Number.parseInt(intervalSeconds, 10) || 60),
@@ -292,7 +307,26 @@ export function MonitorFormDrawer() {
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[#8A8F98]">
+                Project
+              </span>
+              <input
+                type="text"
+                list="koru-projects-list"
+                value={project}
+                onChange={(e) => setProject(e.target.value)}
+                required
+                className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2.5 text-[12px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
+              />
+              <datalist id="koru-projects-list">
+                {existingProjects.map((proj) => (
+                  <option key={proj} value={proj} />
+                ))}
+              </datalist>
+            </label>
+
             <label className="space-y-1">
               <span className="text-[11px] font-medium text-[#8A8F98]">
                 Protocol type
@@ -312,7 +346,7 @@ export function MonitorFormDrawer() {
 
             <label className="space-y-1">
               <span className="text-[11px] font-medium text-[#8A8F98]">
-                Service group
+                Layer / Category
               </span>
               <input
                 type="text"

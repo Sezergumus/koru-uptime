@@ -6,6 +6,7 @@ import {
   computeCoverageGapSeconds,
   computeDegradedSharePct,
   computeTimeWeightedUptimePct,
+  formatCleanTarget,
   formatUptimePct,
   toFullKoruYaml,
   toHeartbeatCurlSnippet,
@@ -133,4 +134,18 @@ test('stress dataset generator builds 220 monitors with 90 daily and 24 hourly r
   assert.ok(sample);
   assert.equal(sample.dailyRollups.length, 90);
   assert.equal(sample.hourlyRollups.length, 24);
+});
+
+test('clean target formatter strips HTTP scheme noise and projects group multiple monitored paths', () => {
+  const httpMonitor = INITIAL_MONITORS[0];
+  assert.ok(httpMonitor);
+  assert.equal(
+    formatCleanTarget(httpMonitor.config),
+    'billing.internal.acme.dev/webhooks/health',
+  );
+
+  const storefrontPaths = INITIAL_MONITORS.filter(
+    (m) => m.project === 'Storefront & Checkout',
+  );
+  assert.ok(storefrontPaths.length >= 4);
 });

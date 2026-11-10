@@ -31,6 +31,7 @@ import type {
 export type MonitorFormDraft = {
   readonly key: string;
   readonly name: string;
+  readonly project: string;
   readonly group: string;
   readonly config: ClientMonitorConfig;
   readonly intervalSeconds: number;
@@ -55,6 +56,8 @@ type MonitorStoreValue = {
   readonly datasetPreset: DatasetPreset;
   readonly liveStreamEnabled: boolean;
   readonly demoMode: boolean;
+  readonly selectedProjectFilter: string | null;
+  readonly defaultProjectForNew: string | null;
   readonly selectedMonitorKey: string | null;
   readonly selectedMonitor: ClientMonitor | null;
   readonly isCommandPaletteOpen: boolean;
@@ -63,10 +66,11 @@ type MonitorStoreValue = {
   readonly editingMonitor: ClientMonitor | null;
   readonly flashedKeys: ReadonlySet<string>;
   readonly actionBanner: ActionBanner | null;
+  readonly setSelectedProjectFilter: (project: string | null) => void;
   readonly setSelectedMonitorKey: (key: string | null) => void;
   readonly setCommandPaletteOpen: (open: boolean) => void;
   readonly setShortcutsOpen: (open: boolean) => void;
-  readonly openNewMonitorForm: () => void;
+  readonly openNewMonitorForm: (defaultProject?: string | unknown) => void;
   readonly openEditMonitorForm: (key: string) => void;
   readonly closeMonitorForm: () => void;
   readonly setDatasetPreset: (preset: DatasetPreset) => void;
@@ -104,6 +108,12 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     useState<DatasetPreset>('default');
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [demoMode, setDemoMode] = useState<boolean>(false);
+  const [selectedProjectFilter, setSelectedProjectFilter] = useState<
+    string | null
+  >(null);
+  const [defaultProjectForNew, setDefaultProjectForNew] = useState<
+    string | null
+  >(null);
   const [selectedMonitorKey, setSelectedMonitorKey] = useState<string | null>(
     null,
   );
@@ -633,17 +643,25 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     [flashMonitorRow, incidents.length, monitors, notify, nowEpoch],
   );
 
-  const openNewMonitorForm = useCallback(() => {
-    if (demoMode) {
-      notify(
-        'error',
-        '403 Forbidden (DEMO_MODE): Creating monitors is disabled in demo mode.',
-      );
-      return;
-    }
-    setEditingMonitorKey(null);
-    setIsNewMonitorOpen(true);
-  }, [demoMode, notify]);
+  const openNewMonitorForm = useCallback(
+    (defaultProject?: string | unknown) => {
+      if (demoMode) {
+        notify(
+          'error',
+          '403 Forbidden (DEMO_MODE): Creating monitors is disabled in demo mode.',
+        );
+        return;
+      }
+      const resolvedProject =
+        typeof defaultProject === 'string'
+          ? defaultProject
+          : (selectedProjectFilter ?? null);
+      setDefaultProjectForNew(resolvedProject);
+      setEditingMonitorKey(null);
+      setIsNewMonitorOpen(true);
+    },
+    [demoMode, notify, selectedProjectFilter],
+  );
 
   const openEditMonitorForm = useCallback(
     (key: string) => {
@@ -721,6 +739,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
                   ...m,
                   key: trimmedKey,
                   name: draft.name.trim(),
+                  project: draft.project.trim() || 'Core Platform',
                   group: draft.group.trim() || 'Core API',
                   config: draft.config,
                   intervalSeconds: draft.intervalSeconds,
@@ -765,6 +784,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           id: Date.now(),
           key: trimmedKey,
           name: draft.name.trim(),
+          project: draft.project.trim() || 'Core Platform',
           group: draft.group.trim() || 'Core API',
           source: 'ui',
           config: draft.config,
@@ -884,6 +904,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       datasetPreset,
       liveStreamEnabled,
       demoMode,
+      selectedProjectFilter,
+      defaultProjectForNew,
       selectedMonitorKey,
       selectedMonitor,
       isCommandPaletteOpen,
@@ -892,6 +914,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       editingMonitor,
       flashedKeys,
       actionBanner,
+      setSelectedProjectFilter,
       setSelectedMonitorKey,
       setCommandPaletteOpen,
       setShortcutsOpen,
@@ -917,6 +940,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       channels,
       closeMonitorForm,
       datasetPreset,
+      defaultProjectForNew,
       demoMode,
       dismissBanner,
       editingMonitor,
@@ -935,6 +959,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       saveMonitor,
       selectedMonitor,
       selectedMonitorKey,
+      selectedProjectFilter,
       setDatasetPreset,
       simulateOutageTransition,
       telemetry,

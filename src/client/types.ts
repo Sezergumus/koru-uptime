@@ -75,6 +75,7 @@ export type ClientMonitor = {
   readonly id: number;
   readonly key: string;
   readonly name: string;
+  readonly project: string;
   readonly group: string;
   readonly source: MonitorSource;
   readonly config: ClientMonitorConfig;
@@ -183,6 +184,7 @@ export type EngineTelemetry = {
 export type PublicMonitorSummary = {
   readonly key: string;
   readonly name: string;
+  readonly project: string;
   readonly group: string;
   readonly protocol: ClientProtocol;
   readonly state: 'UP' | 'DEGRADED' | 'DOWN' | 'MAINTENANCE' | 'UNKNOWN';

@@ -261,7 +261,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 1,
     key: 'billing-webhook-worker',
-    name: 'Billing Webhook Worker',
+    name: 'Webhook Ingest (/webhooks/health)',
+    project: 'Billing & Ledger',
     group: 'Core API',
     source: 'yaml',
     config: {
@@ -325,12 +326,13 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 2,
     key: 'edge-ingress-tls',
-    name: 'Edge Ingress Certificate',
+    name: 'Edge Ingress TLS (:443)',
+    project: 'Storefront & Checkout',
     group: 'Edge & DNS',
     source: 'yaml',
     config: {
       type: 'SSL',
-      host: 'ingress.acme.dev',
+      host: 'api.acme.dev',
       port: 443,
       warnDays: 14,
       timeoutMs: 5000,
@@ -388,12 +390,13 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 3,
     key: 'checkout-session-api',
-    name: 'Checkout Session API',
+    name: 'Checkout Session (/v2/checkout/ready)',
+    project: 'Storefront & Checkout',
     group: 'Core API',
     source: 'ui',
     config: {
       type: 'HTTP',
-      url: 'https://checkout.internal.acme.dev/v2/ready',
+      url: 'https://api.acme.dev/v2/checkout/ready',
       expectedStatus: 200,
       contains: '"healthy":true',
       timeoutMs: 8000,
@@ -452,7 +455,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 4,
     key: 'api-gateway-north',
-    name: 'API Gateway (eu-central)',
+    name: 'Public Gateway (/v1/health)',
+    project: 'Storefront & Checkout',
     group: 'Core API',
     source: 'yaml',
     config: {
@@ -511,7 +515,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 5,
     key: 'auth-token-issuer',
-    name: 'OAuth Token Issuer',
+    name: 'OAuth Token Issuer (/.well-known/health)',
+    project: 'Identity & Auth',
     group: 'Core API',
     source: 'yaml',
     config: {
@@ -568,12 +573,13 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 6,
     key: 'graphql-federation-router',
-    name: 'GraphQL Federation Router',
+    name: 'GraphQL Router (/graphql/healthz)',
+    project: 'Storefront & Checkout',
     group: 'Core API',
     source: 'ui',
     config: {
       type: 'HTTP',
-      url: 'https://graph.internal.acme.dev/healthz',
+      url: 'https://api.acme.dev/graphql/healthz',
       expectedStatus: 200,
       contains: 'ok',
       timeoutMs: 6000,
@@ -621,6 +627,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 7,
     key: 'postgres-primary-writer',
     name: 'Postgres Primary Writer',
+    project: 'Data & Search Platform',
     group: 'Data & Storage',
     source: 'yaml',
     config: {
@@ -669,6 +676,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 8,
     key: 'postgres-analytics-replica',
     name: 'Postgres Read Replica (az-2)',
+    project: 'Data & Search Platform',
     group: 'Data & Storage',
     source: 'yaml',
     config: {
@@ -717,7 +725,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 9,
     key: 'redis-rate-limiter',
-    name: 'Redis Rate-Limit Cluster',
+    name: 'Redis Session & Rate-Limit Cluster',
+    project: 'Identity & Auth',
     group: 'Data & Storage',
     source: 'yaml',
     config: {
@@ -766,6 +775,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 10,
     key: 'authoritative-dns-v4',
     name: 'Authoritative DNS (A Record)',
+    project: 'Storefront & Checkout',
     group: 'Edge & DNS',
     source: 'yaml',
     config: {
@@ -816,6 +826,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 11,
     key: 'authoritative-dns-v6',
     name: 'Authoritative DNS (AAAA Record)',
+    project: 'Storefront & Checkout',
     group: 'Edge & DNS',
     source: 'yaml',
     config: {
@@ -865,7 +876,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 12,
     key: 'webhook-egress-tls',
-    name: 'Webhook Egress TLS',
+    name: 'Webhook Egress TLS (:443)',
+    project: 'Billing & Ledger',
     group: 'Edge & DNS',
     source: 'ui',
     config: {
@@ -917,6 +929,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 13,
     key: 'nightly-ledger-reconcile',
     name: 'Ledger Reconciliation Cron',
+    project: 'Billing & Ledger',
     group: 'Background Jobs',
     source: 'ui',
     config: {
@@ -966,6 +979,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 14,
     key: 'wal-offsite-snapshot',
     name: 'SQLite WAL Offsite Snapshot',
+    project: 'Data & Search Platform',
     group: 'Background Jobs',
     source: 'yaml',
     config: {
@@ -1014,6 +1028,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
     id: 15,
     key: 'clickhouse-ingest-tcp',
     name: 'ClickHouse Telemetry Ingest',
+    project: 'Data & Search Platform',
     group: 'Data & Storage',
     source: 'ui',
     config: {
@@ -1062,7 +1077,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 16,
     key: 'search-index-compactor',
-    name: 'Search Index Compactor',
+    name: 'Index Compactor (/internal/health)',
+    project: 'Data & Search Platform',
     group: 'Background Jobs',
     source: 'ui',
     config: {
@@ -1111,12 +1127,13 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 17,
     key: 'staging-canary-probe',
-    name: 'Canary Deployment Verifier',
+    name: 'Payouts Canary (/v2/payouts/ready)',
+    project: 'Billing & Ledger',
     group: 'Core API',
     source: 'ui',
     config: {
       type: 'HTTP',
-      url: 'https://canary.internal.acme.dev/healthz',
+      url: 'https://billing.internal.acme.dev/v2/payouts/ready',
       expectedStatus: 200,
       contains: 'ready',
       timeoutMs: 5000,
@@ -1164,7 +1181,8 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
   {
     id: 18,
     key: 'smtp-outbound-relay',
-    name: 'SMTP Outbound Relay TLS',
+    name: 'Transactional SMTP Relay TLS',
+    project: 'Identity & Auth',
     group: 'Edge & DNS',
     source: 'yaml',
     config: {
@@ -1216,6 +1234,13 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
 
 export function createStressMonitors(count = 220): ClientMonitor[] {
   const result: ClientMonitor[] = [...INITIAL_MONITORS];
+  const projects = [
+    'Billing & Ledger',
+    'Storefront & Checkout',
+    'Identity & Auth',
+    'Data & Search Platform',
+    'Edge & Media CDN',
+  ] as const;
   const groups = [
     'Core API',
     'Edge & DNS',
@@ -1226,6 +1251,7 @@ export function createStressMonitors(count = 220): ClientMonitor[] {
   const regions = ['eu-central', 'us-east', 'us-west', 'ap-northeast'] as const;
 
   for (let i = INITIAL_MONITORS.length + 1; i <= count; i++) {
+    const project = projects[i % projects.length] ?? 'Core API';
     const group = groups[i % groups.length] ?? 'Core API';
     const region = regions[i % regions.length] ?? 'eu-central';
     const baseMonitor =
@@ -1244,7 +1270,8 @@ export function createStressMonitors(count = 220): ClientMonitor[] {
       ...baseMonitor,
       id: i,
       key: `svc-${region}-node-${String(i).padStart(3, '0')}`,
-      name: `${group} Node #${String(i).padStart(3, '0')} (${region})`,
+      name: `${group} Endpoint #${String(i).padStart(3, '0')} (${region})`,
+      project,
       group,
       source: i % 3 === 0 ? 'ui' : 'yaml',
       mode: i % 45 === 0 ? 'MAINTENANCE' : 'ACTIVE',

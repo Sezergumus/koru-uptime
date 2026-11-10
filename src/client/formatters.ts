@@ -182,6 +182,21 @@ export function formatMonitorTarget(config: ClientMonitorConfig): string {
   }
 }
 
+export function formatCleanTarget(config: ClientMonitorConfig): string {
+  switch (config.type) {
+    case 'HTTP':
+      return config.url.replace(/^https?:\/\//i, '');
+    case 'TCP':
+      return `${config.host}:${config.port}`;
+    case 'DNS':
+      return `${config.host} · ${config.record}${config.expectedAddress ? ` → ${config.expectedAddress}` : ''}`;
+    case 'SSL':
+      return `${config.host}:${config.port}`;
+    case 'HEARTBEAT':
+      return `every ${formatDurationSeconds(config.expectedEverySeconds)}`;
+  }
+}
+
 export function formatMonitorAssertion(config: ClientMonitorConfig): string {
   switch (config.type) {
     case 'HTTP': {
@@ -361,6 +376,7 @@ export function toPublicStatusSnapshot(
     return {
       key: m.key,
       name: m.name,
+      project: m.project,
       group: m.group,
       protocol: m.config.type,
       state,
