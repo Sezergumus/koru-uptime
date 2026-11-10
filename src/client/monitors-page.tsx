@@ -3,14 +3,12 @@ import {
   Activity,
   ChevronDown,
   ChevronRight,
-  Columns2,
   Copy,
   Edit3,
   Eye,
   Filter,
   LayoutGrid,
   List,
-  PanelRightClose,
   Pause,
   Play,
   Plus,
@@ -37,8 +35,11 @@ import {
   toKoruYamlSnippet,
 } from './formatters.ts';
 import { MonitorCard } from './monitor-card.tsx';
-import { MonitorComparisonModal } from './monitor-comparison-modal.tsx';
-import { MonitorInspector } from './monitor-inspector.tsx';
+import { MonitorComparisonView } from './monitor-comparison-view.tsx';
+import {
+  type InspectorSection,
+  MonitorInspector,
+} from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusDot, type VisualState } from './status-dot.tsx';
@@ -53,7 +54,6 @@ type SortOption =
   | 'health'
   | 'name-asc';
 type ViewMode = 'list' | 'grid';
-type ViewLayout = 'drawer' | 'split';
 
 const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
   { value: 'project', label: 'Group: By project' },
@@ -187,6 +187,7 @@ export function MonitorsPage() {
     editingMonitor,
     setDensityMode,
     toggleSelectMonitorKey,
+    addMonitorKeysToSelection,
     clearMonitorSelection,
     setSelectedProjectFilter,
     setSelectedMonitorKey,
@@ -205,7 +206,8 @@ export function MonitorsPage() {
   const [groupingMode, setGroupingMode] = useState<GroupingMode>('project');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [viewLayout, setViewLayout] = useState<ViewLayout>('drawer');
+  const [inspectorSection, setInspectorSection] =
+    useState<InspectorSection>('overview');
   const [comparePair, setComparePair] = useState<[string, string] | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<
     ReadonlySet<string>
@@ -213,6 +215,7 @@ export function MonitorsPage() {
   const [query, setQuery] = useState('');
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAnchorKeyRef = useRef<string | null>(null);
 
   const toggleSection = useCallback((sectionName: string) => {
     setCollapsedSections((prev) => {
@@ -343,6 +346,42 @@ export function MonitorsPage() {
     return filtered;
   }, [healthFilter, monitors, query, selectedProjectFilter, sortBy]);
 
+  const handleToggleCheck = useCallback(
+    (key: string, shiftKey?: boolean) => {
+      if (shiftKey && lastAnchorKeyRef.current !== null) {
+        const anchorIdx = filteredMonitors.findIndex(
+          (m) => m.key === lastAnchorKeyRef.current,
+        );
+        const targetIdx = filteredMonitors.findIndex((m) => m.key === key);
+        if (anchorIdx >= 0 && targetIdx >= 0) {
+          const start = Math.min(anchorIdx, targetIdx);
+          const end = Math.max(anchorIdx, targetIdx);
+          const rangeKeys = filteredMonitors
+            .slice(start, end + 1)
+            .map((m) => m.key);
+          addMonitorKeysToSelection(rangeKeys);
+          lastAnchorKeyRef.current = key;
+          return;
+        }
+      }
+      toggleSelectMonitorKey(key);
+      lastAnchorKeyRef.current = key;
+    },
+    [addMonitorKeysToSelection, filteredMonitors, toggleSelectMonitorKey],
+  );
+
+  const comparisonPair = useMemo(() => {
+    if (comparePair === null) {
+      return null;
+    }
+    const m1 = monitors.find((m) => m.key === comparePair[0]);
+    const m2 = monitors.find((m) => m.key === comparePair[1]);
+    if (!m1 || !m2) {
+      return null;
+    }
+    return { monitorA: m1, monitorB: m2 };
+  }, [comparePair, monitors]);
+
   const groupedSections = useMemo(() => {
     if (groupingMode === 'flat') {
       return [];
@@ -387,7 +426,19 @@ export function MonitorsPage() {
           label: 'Inspect endpoint',
           shortcut: '↵',
           icon: Eye,
-          onSelect: () => setSelectedMonitorKey(monitor.key),
+          onSelect: () => {
+            setInspectorSection('overview');
+            setSelectedMonitorKey(monitor.key);
+          },
+        },
+        {
+          id: 'cli-sim',
+          label: 'Test in CLI Simulator',
+          icon: Terminal,
+          onSelect: () => {
+            setInspectorSection('terminal');
+            setSelectedMonitorKey(monitor.key);
+          },
         },
         {
           id: 'run-check',
@@ -537,6 +588,11 @@ export function MonitorsPage() {
       }
 
       if (event.key === 'Escape') {
+        if (comparePair !== null) {
+          event.preventDefault();
+          setComparePair(null);
+          return;
+        }
         if (selectedMonitorKeys.size > 0) {
           event.preventDefault();
           clearMonitorSelection();
@@ -599,6 +655,7 @@ export function MonitorsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     clearMonitorSelection,
+    comparePair,
     editingMonitor,
     filteredMonitors,
     isCommandPaletteOpen,
@@ -625,558 +682,535 @@ export function MonitorsPage() {
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Page Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
-                  {selectedProjectFilter ?? 'Monitors'}
-                </h1>
-                {selectedProjectFilter !== null ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProjectFilter(null)}
-                    className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
-                  >
-                    <span>All projects</span>
-                    <X className="h-3 w-3" />
-                  </button>
-                ) : null}
-              </div>
-              <p className="mt-0.5 text-[13px] text-[#8A8F98]">
-                {filteredMonitors.length} monitored endpoints
-                {downMonitors.length > 0
-                  ? ` · ${downMonitors.length} down`
-                  : ''}
-                {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* Quick token suggestions */}
-            <div className="hidden items-center gap-1.5 xl:flex">
-              <span className="text-[11px] text-[#62666D]">Tokens:</span>
-              {QUICK_SMART_TOKENS.map((token) => {
-                const isActive = query.includes(token);
-                return (
-                  <button
-                    key={token}
-                    type="button"
-                    onClick={() => {
-                      setQuery((prev) => {
-                        if (prev.includes(token)) {
-                          return prev.replace(token, '').trim();
-                        }
-                        return `${prev ? `${prev.trim()} ` : ''}${token} `;
-                      });
-                      searchInputRef.current?.focus();
-                    }}
-                    className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] transition-colors ${
-                      isActive
-                        ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
-                        : 'border-white/[0.06] bg-[#0B0C0E] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
-                    }`}
-                  >
-                    {token}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#62666D]" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter endpoints... (is:down, /)"
-                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search query"
-                  className="absolute right-2.5 text-[#62666D] hover:text-[#EDEDEF]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => openNewMonitorForm()}
-              className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New monitor</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Tabs + Custom Grouping Dropdown + Density Switcher */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All', count: filteredMonitors.length },
-                { id: 'issues', label: 'Issues', count: issueCount },
-                { id: 'paused', label: 'Paused', count: pausedCount },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setHealthFilter(tab.id)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${
-                  healthFilter === tab.id
-                    ? 'bg-[#141518] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono-tabular text-[12px] text-[#62666D]">
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* View Mode Switcher: List vs Grid */}
-            <div className="inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                title="List view"
-                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
-                  viewMode === 'list'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Grid tile view"
-                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {/* Density switcher (in list mode) */}
-            {viewMode === 'list' ? (
-              <div className="hidden sm:inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
-                <button
-                  type="button"
-                  onClick={() => setDensityMode('comfortable')}
-                  title="Comfortable row density (46px)"
-                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                    densityMode === 'comfortable'
-                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
-                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                  }`}
-                >
-                  Comfortable
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDensityMode('compact')}
-                  title="Compact row density (36px)"
-                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                    densityMode === 'compact'
-                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
-                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                  }`}
-                >
-                  Compact
-                </button>
-              </div>
-            ) : null}
-
-            {/* Split / Drawer Layout Switcher */}
-            <button
-              type="button"
-              onClick={() =>
-                setViewLayout((prev) =>
-                  prev === 'drawer' ? 'split' : 'drawer',
-                )
-              }
-              title={
-                viewLayout === 'split'
-                  ? 'Switch to floating drawer mode'
-                  : 'Dock inspector into split column mode'
-              }
-              className={`hidden md:inline-flex h-7 items-center gap-1 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2 text-[11.5px] font-medium transition-colors ${
-                viewLayout === 'split'
-                  ? 'bg-[#1D1F24] text-[#EDEDEF]'
-                  : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-              }`}
-            >
-              {viewLayout === 'split' ? (
-                <>
-                  <Columns2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Split</span>
-                </>
-              ) : (
-                <>
-                  <PanelRightClose className="h-3.5 w-3.5" />
-                  <span>Drawer</span>
-                </>
-              )}
-            </button>
-
-            {/* Sorting Dropdown */}
-            <CustomSelect<SortOption>
-              ariaLabel="Sort monitors"
-              size="sm"
-              className="w-[145px]"
-              value={sortBy}
-              options={SORT_OPTIONS}
-              onChange={setSortBy}
-            />
-
-            {/* Grouping Dropdown */}
-            <CustomSelect<GroupingMode>
-              ariaLabel="Grouping mode"
-              size="sm"
-              className="w-[140px]"
-              value={groupingMode}
-              options={GROUPING_OPTIONS}
-              onChange={setGroupingMode}
-            />
-
-            {viewMode === 'list' ? (
-              <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
-                <span>30d availability</span>
-                <span className="w-[60px] text-right">Latency</span>
-                <span className="w-4" />
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Monitor List */}
-        <div className="flex-1 overflow-y-auto">
-          {datasetPreset === 'loading' ? (
-            <div>
-              {SKELETON_ROW_KEYS.map((rowKey) => (
-                <div
-                  key={rowKey}
-                  className="flex h-[46px] items-center justify-between border-b border-white/[0.05] px-6"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
-                    <span className="h-3.5 w-44 animate-pulse rounded bg-white/[0.07]" />
-                    <span className="h-3.5 w-64 animate-pulse rounded bg-white/[0.04]" />
+      {comparisonPair !== null ? (
+        <MonitorComparisonView
+          monitors={monitors}
+          monitorA={comparisonPair.monitorA}
+          monitorB={comparisonPair.monitorB}
+          onChangePair={(pair) => setComparePair(pair)}
+          onClose={() => setComparePair(null)}
+          onInspect={(key) => {
+            setComparePair(null);
+            setSelectedMonitorKey(key);
+          }}
+          onRunCheck={runCheckNow}
+        />
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            {/* Page Header */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+                      {selectedProjectFilter ?? 'Monitors'}
+                    </h1>
+                    {selectedProjectFilter !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProjectFilter(null)}
+                        className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+                      >
+                        <span>All projects</span>
+                        <X className="h-3 w-3" />
+                      </button>
+                    ) : null}
                   </div>
-                  <div className="flex items-center gap-6">
-                    <span className="hidden h-3.5 w-36 animate-pulse rounded bg-white/[0.05] md:inline-block" />
-                    <span className="h-3.5 w-12 animate-pulse rounded bg-white/[0.07]" />
-                  </div>
+                  <p className="mt-0.5 text-[13px] text-[#8A8F98]">
+                    {filteredMonitors.length} monitored endpoints
+                    {downMonitors.length > 0
+                      ? ` · ${downMonitors.length} down`
+                      : ''}
+                    {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
+                  </p>
                 </div>
-              ))}
-            </div>
-          ) : monitors.length === 0 ? (
-            <div className="mx-auto max-w-lg py-16 px-6 text-center space-y-4">
-              <div className="space-y-1.5">
-                <h2 className="text-[16px] font-semibold text-[#EDEDEF]">
-                  No monitors configured
-                </h2>
-                <p className="text-[13.5px] text-[#8A8F98]">
-                  Create an HTTP, TCP, DNS, SSL, or heartbeat monitor, or load
-                  the sample infrastructure dataset.
-                </p>
               </div>
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDatasetPreset('default')}
-                  className="h-9 rounded-[6px] border border-white/[0.1] bg-[#0F1012] px-4 text-[13px] font-medium text-[#EDEDEF] hover:bg-[#141518]"
-                >
-                  Load sample monitors
-                </button>
+
+              <div className="flex items-center gap-3">
+                {/* Quick token suggestions */}
+                <div className="hidden items-center gap-1.5 xl:flex">
+                  <span className="text-[11px] text-[#62666D]">Tokens:</span>
+                  {QUICK_SMART_TOKENS.map((token) => {
+                    const isActive = query.includes(token);
+                    return (
+                      <button
+                        key={token}
+                        type="button"
+                        onClick={() => {
+                          setQuery((prev) => {
+                            if (prev.includes(token)) {
+                              return prev.replace(token, '').trim();
+                            }
+                            return `${prev ? `${prev.trim()} ` : ''}${token} `;
+                          });
+                          searchInputRef.current?.focus();
+                        }}
+                        className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] transition-colors ${
+                          isActive
+                            ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
+                            : 'border-white/[0.06] bg-[#0B0C0E] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
+                        }`}
+                      >
+                        {token}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#62666D]" />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Filter endpoints... (is:down, /)"
+                    className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      aria-label="Clear search query"
+                      className="absolute right-2.5 text-[#62666D] hover:text-[#EDEDEF]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => openNewMonitorForm()}
-                  className="h-9 rounded-[6px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A]"
+                  className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
                 >
-                  New monitor
+                  <Plus className="h-4 w-4" />
+                  <span>New monitor</span>
                 </button>
               </div>
             </div>
-          ) : filteredMonitors.length === 0 ? (
-            <div className="py-16 text-center space-y-3">
-              <div className="text-[14px] text-[#8A8F98]">
-                No endpoints match the current filter.
+
+            {/* Filter Tabs + Custom Grouping Dropdown + Density Switcher */}
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'All', count: filteredMonitors.length },
+                    { id: 'issues', label: 'Issues', count: issueCount },
+                    { id: 'paused', label: 'Paused', count: pausedCount },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setHealthFilter(tab.id)}
+                    className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${
+                      healthFilter === tab.id
+                        ? 'bg-[#141518] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                      {tab.count}
+                    </span>
+                  </button>
+                ))}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setHealthFilter('all');
-                  setSelectedProjectFilter(null);
-                  setQuery('');
-                }}
-                className="h-8 rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3.5 text-[13px] text-[#EDEDEF]"
-              >
-                Clear filters
-              </button>
+
+              <div className="flex items-center gap-2.5">
+                {/* View Mode Switcher: List vs Grid */}
+                <div className="inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    title="List view"
+                    className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
+                      viewMode === 'list'
+                        ? 'bg-[#1D1F24] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                    }`}
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    title="Grid tile view"
+                    className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
+                      viewMode === 'grid'
+                        ? 'bg-[#1D1F24] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                    }`}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Density switcher (in list mode) */}
+                {viewMode === 'list' ? (
+                  <div className="hidden sm:inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
+                    <button
+                      type="button"
+                      onClick={() => setDensityMode('comfortable')}
+                      title="Comfortable row density (46px)"
+                      className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                        densityMode === 'comfortable'
+                          ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                          : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                      }`}
+                    >
+                      Comfortable
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDensityMode('compact')}
+                      title="Compact row density (36px)"
+                      className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                        densityMode === 'compact'
+                          ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                          : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                      }`}
+                    >
+                      Compact
+                    </button>
+                  </div>
+                ) : null}
+
+                {/* Sorting Dropdown */}
+                <CustomSelect<SortOption>
+                  ariaLabel="Sort monitors"
+                  size="sm"
+                  className="w-[145px]"
+                  value={sortBy}
+                  options={SORT_OPTIONS}
+                  onChange={setSortBy}
+                />
+
+                {/* Grouping Dropdown */}
+                <CustomSelect<GroupingMode>
+                  ariaLabel="Grouping mode"
+                  size="sm"
+                  className="w-[140px]"
+                  value={groupingMode}
+                  options={GROUPING_OPTIONS}
+                  onChange={setGroupingMode}
+                />
+
+                {viewMode === 'list' ? (
+                  <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
+                    <span>30d availability</span>
+                    <span className="w-[60px] text-right">Latency</span>
+                    <span className="w-4" />
+                  </div>
+                ) : null}
+              </div>
             </div>
-          ) : groupingMode === 'flat' ? (
-            viewMode === 'grid' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6">
-                {filteredMonitors.map((monitor) => (
-                  <MonitorCard
-                    key={monitor.key}
-                    monitor={monitor}
-                    isSelected={monitor.key === selectedMonitorKey}
-                    isChecked={selectedMonitorKeys.has(monitor.key)}
-                    isFlashed={flashedKeys.has(monitor.key)}
-                    onSelect={(key) =>
-                      setSelectedMonitorKey(
-                        key === selectedMonitorKey ? null : key,
-                      )
-                    }
-                    onToggleCheck={toggleSelectMonitorKey}
-                    onRunCheck={runCheckNow}
-                    onContextMenu={handleRowContextMenu}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div role="listbox" aria-label="Monitors list">
-                {filteredMonitors.map((monitor) => (
-                  <MonitorRow
-                    key={monitor.key}
-                    monitor={monitor}
-                    density={densityMode}
-                    isSelected={monitor.key === selectedMonitorKey}
-                    isChecked={selectedMonitorKeys.has(monitor.key)}
-                    isFlashed={flashedKeys.has(monitor.key)}
-                    showProjectBadge
-                    onSelect={(key) =>
-                      setSelectedMonitorKey(
-                        key === selectedMonitorKey ? null : key,
-                      )
-                    }
-                    onToggleCheck={toggleSelectMonitorKey}
-                    onContextMenu={handleRowContextMenu}
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <div role="listbox" aria-label="Grouped monitors list">
-              {groupedSections.map((section) => {
-                const isCollapsed = collapsedSections.has(section.sectionName);
-                return (
-                  <div key={section.sectionName}>
-                    {/* Collapsible Project / Layer Header */}
-                    <div className="group flex h-10 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/75 px-6">
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(section.sectionName)}
-                        onContextMenu={(event) => {
-                          event.preventDefault();
-                          const items: ContextMenuEntry[] = [
-                            {
-                              id: 'toggle-collapse',
-                              label: isCollapsed
-                                ? 'Expand group'
-                                : 'Collapse group',
-                              icon: isCollapsed ? ChevronRight : ChevronDown,
-                              onSelect: () =>
-                                toggleSection(section.sectionName),
-                            },
-                            {
-                              id: 'run-group',
-                              label: `Run checks on ${section.items.length} endpoints`,
-                              icon: Play,
-                              onSelect: () => {
-                                for (const m of section.items) {
-                                  runCheckNow(m.key);
-                                }
-                                pushToast(
-                                  'info',
-                                  `Executed checks across ${section.items.length} endpoints in "${section.sectionName}".`,
-                                );
-                              },
-                            },
-                          ];
-                          if (groupingMode === 'project') {
-                            items.push(
-                              {
-                                id: 'add-path',
-                                label: 'Add monitored path to project...',
-                                icon: Plus,
-                                onSelect: () =>
-                                  openNewMonitorForm(section.sectionName),
-                              },
-                              {
-                                id: 'filter-proj',
-                                label:
-                                  selectedProjectFilter === section.sectionName
-                                    ? 'Show all projects'
-                                    : 'Filter by this project',
-                                icon: Filter,
-                                onSelect: () =>
-                                  setSelectedProjectFilter(
-                                    selectedProjectFilter ===
-                                      section.sectionName
-                                      ? null
-                                      : section.sectionName,
-                                  ),
-                              },
-                            );
-                          }
-                          setContextMenu({
-                            x: event.clientX,
-                            y: event.clientY,
-                            title: section.sectionName,
-                            items,
-                          });
-                        }}
-                        className="flex h-full flex-1 items-center gap-2.5 text-left"
-                      >
-                        {isCollapsed ? (
-                          <ChevronRight className="h-4 w-4 text-[#62666D]" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4 text-[#62666D]" />
-                        )}
-                        <StatusDot state={section.state} />
-                        <span className="text-[13.5px] font-semibold text-[#EDEDEF]">
-                          {section.sectionName}
-                        </span>
-                        <span className="font-mono-tabular text-[12px] text-[#62666D]">
-                          {section.items.length}{' '}
-                          {section.items.length === 1
-                            ? 'endpoint'
-                            : 'endpoints'}
-                        </span>
-                      </button>
 
-                      <div className="flex items-center gap-4">
-                        {groupingMode === 'project' ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openNewMonitorForm(section.sectionName)
-                            }
-                            className="inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/[0.05] hover:text-[#EDEDEF]"
-                          >
-                            <Plus className="h-3 w-3" />
-                            <span>Add path</span>
-                          </button>
-                        ) : null}
-
-                        <span className="font-mono-tabular text-[12.5px] text-[#8A8F98]">
-                          {formatUptimePct(section.sectionUptimePct)}
-                        </span>
+            {/* Monitor List */}
+            <div className="flex-1 overflow-y-auto">
+              {datasetPreset === 'loading' ? (
+                <div>
+                  {SKELETON_ROW_KEYS.map((rowKey) => (
+                    <div
+                      key={rowKey}
+                      className="flex h-[46px] items-center justify-between border-b border-white/[0.05] px-6"
+                    >
+                      <div className="flex items-center gap-3.5">
+                        <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
+                        <span className="h-3.5 w-44 animate-pulse rounded bg-white/[0.07]" />
+                        <span className="h-3.5 w-64 animate-pulse rounded bg-white/[0.04]" />
+                      </div>
+                      <div className="flex items-center gap-6">
+                        <span className="hidden h-3.5 w-36 animate-pulse rounded bg-white/[0.05] md:inline-block" />
+                        <span className="h-3.5 w-12 animate-pulse rounded bg-white/[0.07]" />
                       </div>
                     </div>
-
-                    {!isCollapsed ? (
-                      viewMode === 'grid' ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6 pt-3">
-                          {section.items.map((monitor) => (
-                            <MonitorCard
-                              key={monitor.key}
-                              monitor={monitor}
-                              isSelected={monitor.key === selectedMonitorKey}
-                              isChecked={selectedMonitorKeys.has(monitor.key)}
-                              isFlashed={flashedKeys.has(monitor.key)}
-                              onSelect={(key) =>
-                                setSelectedMonitorKey(
-                                  key === selectedMonitorKey ? null : key,
-                                )
-                              }
-                              onToggleCheck={toggleSelectMonitorKey}
-                              onRunCheck={runCheckNow}
-                              onContextMenu={handleRowContextMenu}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        section.items.map((monitor) => (
-                          <MonitorRow
-                            key={monitor.key}
-                            monitor={monitor}
-                            density={densityMode}
-                            isSelected={monitor.key === selectedMonitorKey}
-                            isChecked={selectedMonitorKeys.has(monitor.key)}
-                            isFlashed={flashedKeys.has(monitor.key)}
-                            showProjectBadge={groupingMode !== 'project'}
-                            onSelect={(key) =>
-                              setSelectedMonitorKey(
-                                key === selectedMonitorKey ? null : key,
-                              )
-                            }
-                            onToggleCheck={toggleSelectMonitorKey}
-                            onContextMenu={handleRowContextMenu}
-                          />
-                        ))
-                      )
-                    ) : null}
+                  ))}
+                </div>
+              ) : monitors.length === 0 ? (
+                <div className="mx-auto max-w-lg py-16 px-6 text-center space-y-4">
+                  <div className="space-y-1.5">
+                    <h2 className="text-[16px] font-semibold text-[#EDEDEF]">
+                      No monitors configured
+                    </h2>
+                    <p className="text-[13.5px] text-[#8A8F98]">
+                      Create an HTTP, TCP, DNS, SSL, or heartbeat monitor, or
+                      load the sample infrastructure dataset.
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                  <div className="flex items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setDatasetPreset('default')}
+                      className="h-9 rounded-[6px] border border-white/[0.1] bg-[#0F1012] px-4 text-[13px] font-medium text-[#EDEDEF] hover:bg-[#141518]"
+                    >
+                      Load sample monitors
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openNewMonitorForm()}
+                      className="h-9 rounded-[6px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A]"
+                    >
+                      New monitor
+                    </button>
+                  </div>
+                </div>
+              ) : filteredMonitors.length === 0 ? (
+                <div className="py-16 text-center space-y-3">
+                  <div className="text-[14px] text-[#8A8F98]">
+                    No endpoints match the current filter.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHealthFilter('all');
+                      setSelectedProjectFilter(null);
+                      setQuery('');
+                    }}
+                    className="h-8 rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3.5 text-[13px] text-[#EDEDEF]"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : groupingMode === 'flat' ? (
+                viewMode === 'grid' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6">
+                    {filteredMonitors.map((monitor) => (
+                      <MonitorCard
+                        key={monitor.key}
+                        monitor={monitor}
+                        isSelected={monitor.key === selectedMonitorKey}
+                        isChecked={selectedMonitorKeys.has(monitor.key)}
+                        isFlashed={flashedKeys.has(monitor.key)}
+                        onSelect={(key) =>
+                          setSelectedMonitorKey(
+                            key === selectedMonitorKey ? null : key,
+                          )
+                        }
+                        onToggleCheck={handleToggleCheck}
+                        onRunCheck={runCheckNow}
+                        onContextMenu={handleRowContextMenu}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div role="listbox" aria-label="Monitors list">
+                    {filteredMonitors.map((monitor) => (
+                      <MonitorRow
+                        key={monitor.key}
+                        monitor={monitor}
+                        density={densityMode}
+                        isSelected={monitor.key === selectedMonitorKey}
+                        isChecked={selectedMonitorKeys.has(monitor.key)}
+                        isFlashed={flashedKeys.has(monitor.key)}
+                        showProjectBadge
+                        onSelect={(key) =>
+                          setSelectedMonitorKey(
+                            key === selectedMonitorKey ? null : key,
+                          )
+                        }
+                        onToggleCheck={handleToggleCheck}
+                        onContextMenu={handleRowContextMenu}
+                      />
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div role="listbox" aria-label="Grouped monitors list">
+                  {groupedSections.map((section) => {
+                    const isCollapsed = collapsedSections.has(
+                      section.sectionName,
+                    );
+                    return (
+                      <div key={section.sectionName}>
+                        {/* Collapsible Project / Layer Header */}
+                        <div className="group flex h-10 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/75 px-6">
+                          <button
+                            type="button"
+                            onClick={() => toggleSection(section.sectionName)}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
+                              const items: ContextMenuEntry[] = [
+                                {
+                                  id: 'toggle-collapse',
+                                  label: isCollapsed
+                                    ? 'Expand group'
+                                    : 'Collapse group',
+                                  icon: isCollapsed
+                                    ? ChevronRight
+                                    : ChevronDown,
+                                  onSelect: () =>
+                                    toggleSection(section.sectionName),
+                                },
+                                {
+                                  id: 'run-group',
+                                  label: `Run checks on ${section.items.length} endpoints`,
+                                  icon: Play,
+                                  onSelect: () => {
+                                    for (const m of section.items) {
+                                      runCheckNow(m.key);
+                                    }
+                                    pushToast(
+                                      'info',
+                                      `Executed checks across ${section.items.length} endpoints in "${section.sectionName}".`,
+                                    );
+                                  },
+                                },
+                              ];
+                              if (groupingMode === 'project') {
+                                items.push(
+                                  {
+                                    id: 'add-path',
+                                    label: 'Add monitored path to project...',
+                                    icon: Plus,
+                                    onSelect: () =>
+                                      openNewMonitorForm(section.sectionName),
+                                  },
+                                  {
+                                    id: 'filter-proj',
+                                    label:
+                                      selectedProjectFilter ===
+                                      section.sectionName
+                                        ? 'Show all projects'
+                                        : 'Filter by this project',
+                                    icon: Filter,
+                                    onSelect: () =>
+                                      setSelectedProjectFilter(
+                                        selectedProjectFilter ===
+                                          section.sectionName
+                                          ? null
+                                          : section.sectionName,
+                                      ),
+                                  },
+                                );
+                              }
+                              setContextMenu({
+                                x: event.clientX,
+                                y: event.clientY,
+                                title: section.sectionName,
+                                items,
+                              });
+                            }}
+                            className="flex h-full flex-1 items-center gap-2.5 text-left"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="h-4 w-4 text-[#62666D]" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4 text-[#62666D]" />
+                            )}
+                            <StatusDot state={section.state} />
+                            <span className="text-[13.5px] font-semibold text-[#EDEDEF]">
+                              {section.sectionName}
+                            </span>
+                            <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                              {section.items.length}{' '}
+                              {section.items.length === 1
+                                ? 'endpoint'
+                                : 'endpoints'}
+                            </span>
+                          </button>
 
-      {/* Right-Side Inspector Drawer / Docked Split Column */}
-      {selectedMonitor !== null ? (
-        <div
-          className={
-            viewLayout === 'split'
-              ? 'hidden md:flex h-full w-[450px] shrink-0 border-l border-white/[0.08] overflow-hidden'
-              : 'fixed top-0 right-0 bottom-0 z-40 flex shadow-2xl'
-          }
-        >
-          <MonitorInspector
-            monitor={selectedMonitor}
-            onClose={() => setSelectedMonitorKey(null)}
-          />
-        </div>
-      ) : null}
+                          <div className="flex items-center gap-4">
+                            {groupingMode === 'project' ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openNewMonitorForm(section.sectionName)
+                                }
+                                className="inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/[0.05] hover:text-[#EDEDEF]"
+                              >
+                                <Plus className="h-3 w-3" />
+                                <span>Add path</span>
+                              </button>
+                            ) : null}
+
+                            <span className="font-mono-tabular text-[12.5px] text-[#8A8F98]">
+                              {formatUptimePct(section.sectionUptimePct)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {!isCollapsed ? (
+                          viewMode === 'grid' ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6 pt-3">
+                              {section.items.map((monitor) => (
+                                <MonitorCard
+                                  key={monitor.key}
+                                  monitor={monitor}
+                                  isSelected={
+                                    monitor.key === selectedMonitorKey
+                                  }
+                                  isChecked={selectedMonitorKeys.has(
+                                    monitor.key,
+                                  )}
+                                  isFlashed={flashedKeys.has(monitor.key)}
+                                  onSelect={(key) =>
+                                    setSelectedMonitorKey(
+                                      key === selectedMonitorKey ? null : key,
+                                    )
+                                  }
+                                  onToggleCheck={handleToggleCheck}
+                                  onRunCheck={runCheckNow}
+                                  onContextMenu={handleRowContextMenu}
+                                />
+                              ))}
+                            </div>
+                          ) : (
+                            section.items.map((monitor) => (
+                              <MonitorRow
+                                key={monitor.key}
+                                monitor={monitor}
+                                density={densityMode}
+                                isSelected={monitor.key === selectedMonitorKey}
+                                isChecked={selectedMonitorKeys.has(monitor.key)}
+                                isFlashed={flashedKeys.has(monitor.key)}
+                                showProjectBadge={groupingMode !== 'project'}
+                                onSelect={(key) =>
+                                  setSelectedMonitorKey(
+                                    key === selectedMonitorKey ? null : key,
+                                  )
+                                }
+                                onToggleCheck={handleToggleCheck}
+                                onContextMenu={handleRowContextMenu}
+                              />
+                            ))
+                          )
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Docked Right-Side Inspector */}
+          {selectedMonitor !== null ? (
+            <MonitorInspector
+              monitor={selectedMonitor}
+              activeSection={inspectorSection}
+              onSectionChange={setInspectorSection}
+              onClose={() => setSelectedMonitorKey(null)}
+            />
+          ) : null}
+        </>
+      )}
 
       <ContextMenuOverlay
         menu={contextMenu}
         onClose={() => setContextMenu(null)}
       />
 
-      <BatchActionsBar onCompare={(pair) => setComparePair(pair)} />
-
-      {comparePair !== null
-        ? (() => {
-            const m1 = monitors.find((m) => m.key === comparePair[0]);
-            const m2 = monitors.find((m) => m.key === comparePair[1]);
-            if (!m1 || !m2) {
-              return null;
-            }
-            return (
-              <MonitorComparisonModal
-                monitorA={m1}
-                monitorB={m2}
-                onClose={() => setComparePair(null)}
-                onInspect={(key) => setSelectedMonitorKey(key)}
-              />
-            );
-          })()
-        : null}
+      {comparisonPair === null ? (
+        <BatchActionsBar
+          onCompare={(pair) => {
+            setComparePair(pair);
+            clearMonitorSelection();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -17,7 +17,7 @@ export function MonitorCard(props: {
   readonly isChecked?: boolean;
   readonly isFlashed?: boolean;
   readonly onSelect: (key: string) => void;
-  readonly onToggleCheck?: (key: string) => void;
+  readonly onToggleCheck?: (key: string, shiftKey?: boolean) => void;
   readonly onRunCheck?: (key: string) => void;
   readonly onContextMenu?: (
     event: React.MouseEvent<HTMLDivElement>,
@@ -34,7 +34,17 @@ export function MonitorCard(props: {
       role="option"
       tabIndex={0}
       aria-selected={props.isSelected}
-      onClick={() => props.onSelect(monitor.key)}
+      onClick={(e) => {
+        if (
+          (e.ctrlKey || e.metaKey || e.shiftKey) &&
+          props.onToggleCheck !== undefined
+        ) {
+          e.preventDefault();
+          props.onToggleCheck(monitor.key, e.shiftKey);
+          return;
+        }
+        props.onSelect(monitor.key);
+      }}
       onContextMenu={(e) => {
         if (props.onContextMenu) {
           e.preventDefault();
@@ -47,10 +57,12 @@ export function MonitorCard(props: {
           props.onSelect(monitor.key);
         }
       }}
-      className={`spotlight-card group relative flex flex-col justify-between rounded-[8px] border p-3.5 transition-all cursor-pointer select-none ${
+      className={`group relative flex flex-col justify-between rounded-[8px] border p-3.5 transition-all cursor-pointer select-none ${
         props.isSelected
           ? 'border-white/30 bg-[#141518] shadow-lg'
-          : 'border-white/[0.07] bg-[#0F1012] hover:border-white/[0.14] hover:bg-[#141518]/60'
+          : props.isChecked
+            ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+            : 'border-white/[0.07] bg-[#0F1012] hover:border-white/[0.14] hover:bg-[#141518]/60'
       } ${props.isFlashed ? 'animate-check-flash' : ''}`}
     >
       {/* Top Header: Checkbox + Status Dot + Project + Protocol */}
@@ -59,18 +71,19 @@ export function MonitorCard(props: {
           {props.onToggleCheck !== undefined ? (
             <button
               type="button"
+              title="Select monitor (or Ctrl/Shift+Click card)"
               onClick={(e) => {
                 e.stopPropagation();
-                props.onToggleCheck?.(monitor.key);
+                props.onToggleCheck?.(monitor.key, e.shiftKey);
               }}
               aria-label={`Select ${monitor.name}`}
-              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
+              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-all ${
                 props.isChecked
-                  ? 'border-white/80 bg-white text-black'
-                  : 'border-white/20 bg-transparent text-transparent hover:border-white/40'
+                  ? 'border-emerald-400 bg-emerald-400 text-[#08090A] shadow-[0_0_8px_rgba(52,211,153,0.35)]'
+                  : 'border-white/35 bg-white/[0.05] text-transparent group-hover:border-white/60 hover:!border-emerald-400 hover:!bg-emerald-400/15'
               }`}
             >
-              <Check className="h-3 w-3 stroke-[2.5]" />
+              <Check className="h-3.5 w-3.5 stroke-[3]" />
             </button>
           ) : null}
 

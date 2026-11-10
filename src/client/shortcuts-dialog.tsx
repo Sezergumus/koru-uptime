@@ -34,7 +34,9 @@ const SHORTCUT_GROUPS = [
       { keys: 'is:down / is:issues', label: 'Filter by health status' },
       { keys: 'type:http / ssl / cron', label: 'Filter by monitor protocol' },
       { keys: 'project:<name>', label: 'Filter by project group' },
-      { keys: 'Select 2 items', label: 'Trigger side-by-side comparison' },
+      { keys: 'Ctrl+Click', label: 'Toggle monitor in multi-selection' },
+      { keys: 'Shift+Click', label: 'Range-select monitors in list' },
+      { keys: 'Select 2 items', label: 'Compare two monitors side-by-side' },
     ],
   },
 ] as const;

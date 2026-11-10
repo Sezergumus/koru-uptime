@@ -10,8 +10,6 @@ import {
   Play,
   Plus,
   Settings,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
@@ -28,7 +26,6 @@ export function AppShell(props: { readonly children: ReactNode }) {
     telemetry,
     selectedProjectFilter,
     liveStreamEnabled,
-    soundAlertsEnabled,
     lastProbeTicker,
     isCommandPaletteOpen,
     isShortcutsOpen,
@@ -37,7 +34,6 @@ export function AppShell(props: { readonly children: ReactNode }) {
     setSelectedProjectFilter,
     setCommandPaletteOpen,
     setShortcutsOpen,
-    setSoundAlertsEnabled,
     openNewMonitorForm,
     runCheckNow,
     pushToast,
@@ -47,23 +43,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const location = useLocation();
   const gChordActiveRef = useRef(false);
   const gChordTimerRef = useRef<number | null>(null);
-  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-
-  useEffect(() => {
-    const handleMouseMove = (event: MouseEvent) => {
-      const el = workspaceRef.current;
-      if (!el) {
-        return;
-      }
-      const rect = el.getBoundingClientRect();
-      el.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
-      el.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
 
   const downCount = monitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
@@ -257,31 +237,9 @@ export function AppShell(props: { readonly children: ReactNode }) {
               />
             ) : null}
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSoundAlertsEnabled(!soundAlertsEnabled)}
-              title={
-                soundAlertsEnabled
-                  ? 'Sound alerts enabled (click to mute)'
-                  : 'Sound alerts muted (click to enable)'
-              }
-              className={`inline-flex h-6 w-6 items-center justify-center rounded text-[11px] transition-colors ${
-                soundAlertsEnabled
-                  ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                  : 'text-[#62666D] hover:bg-white/[0.04] hover:text-[#8A8F98]'
-              }`}
-            >
-              {soundAlertsEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" />
-              )}
-            </button>
-            <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
-              v0.1.0
-            </span>
-          </div>
+          <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
+            v0.1.0
+          </span>
         </div>
 
         <div className="mt-2 mb-3 px-0.5">
@@ -493,12 +451,9 @@ export function AppShell(props: { readonly children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Inset Rounded Workspace Surface with Interactive Spotlight */}
+      {/* Inset Rounded Workspace Surface */}
       <div className="flex min-w-0 flex-1 py-2 pr-2">
-        <div
-          ref={workspaceRef}
-          className="workspace-inset spotlight-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]"
-        >
+        <div className="workspace-inset flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]">
           <main className="flex min-h-0 flex-1 overflow-hidden">
             {props.children}
           </main>

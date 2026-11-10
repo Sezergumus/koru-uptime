@@ -34,10 +34,12 @@ import { TerminalProbeConsole } from './terminal-probe-console.tsx';
 import type { ClientMonitor } from './types.ts';
 import { DetailedUptimeBar } from './uptime-bar.tsx';
 
-type InspectorSection = 'overview' | 'terminal' | 'config';
+export type InspectorSection = 'overview' | 'terminal' | 'config';
 
 export function MonitorInspector(props: {
   readonly monitor: ClientMonitor;
+  readonly activeSection?: InspectorSection;
+  readonly onSectionChange?: (section: InspectorSection) => void;
   readonly onClose: () => void;
 }) {
   const {
@@ -52,7 +54,10 @@ export function MonitorInspector(props: {
     archiveMonitor,
   } = useMonitorStore();
 
-  const [section, setSection] = useState<InspectorSection>('overview');
+  const [localSection, setLocalSection] =
+    useState<InspectorSection>('overview');
+  const section = props.activeSection ?? localSection;
+  const setSection = props.onSectionChange ?? setLocalSection;
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
   const { monitor } = props;
@@ -194,13 +199,14 @@ export function MonitorInspector(props: {
           <button
             type="button"
             onClick={() => setSection('terminal')}
-            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
+            className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-[4px] text-[12px] font-medium transition-colors ${
               section === 'terminal'
-                ? 'bg-[#141518] text-[#EDEDEF]'
+                ? 'bg-[#141518] text-emerald-400'
                 : 'text-[#8A8F98] hover:text-[#EDEDEF]'
             }`}
           >
-            Terminal / CLI
+            <Terminal className="h-3.5 w-3.5" />
+            <span>CLI Simulator</span>
           </button>
           <button
             type="button"
@@ -211,7 +217,7 @@ export function MonitorInspector(props: {
                 : 'text-[#8A8F98] hover:text-[#EDEDEF]'
             }`}
           >
-            Config & CLI
+            YAML &amp; Config
           </button>
         </div>
       </div>

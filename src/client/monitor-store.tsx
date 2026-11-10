@@ -17,7 +17,6 @@ import {
   INITIAL_OUTBOX,
   MOCK_NOW_EPOCH,
 } from './mock-data.ts';
-import { playOutageChime, playRecoveryChime } from './sound-alerts.ts';
 import type {
   ClientCheckSample,
   ClientIncident,
@@ -69,7 +68,6 @@ type MonitorStoreValue = {
   readonly liveStreamEnabled: boolean;
   readonly demoMode: boolean;
   readonly densityMode: DensityMode;
-  readonly soundAlertsEnabled: boolean;
   readonly lastProbeTicker: ProbeTickerItem | null;
   readonly selectedProjectFilter: string | null;
   readonly defaultProjectForNew: string | null;
@@ -83,8 +81,8 @@ type MonitorStoreValue = {
   readonly flashedKeys: ReadonlySet<string>;
   readonly toasts: readonly ToastItem[];
   readonly setDensityMode: (mode: DensityMode) => void;
-  readonly setSoundAlertsEnabled: (enabled: boolean) => void;
   readonly toggleSelectMonitorKey: (key: string) => void;
+  readonly addMonitorKeysToSelection: (keys: readonly string[]) => void;
   readonly selectAllMonitorKeys: (keys: readonly string[]) => void;
   readonly clearMonitorSelection: () => void;
   readonly setSelectedProjectFilter: (project: string | null) => void;
@@ -137,7 +135,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [demoMode, setDemoMode] = useState<boolean>(false);
   const [densityMode, setDensityMode] = useState<DensityMode>('comfortable');
-  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(false);
   const [lastProbeTicker, setLastProbeTicker] =
     useState<ProbeTickerItem | null>(null);
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<
@@ -277,6 +274,16 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       if (next.has(key)) {
         next.delete(key);
       } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const addMonitorKeysToSelection = useCallback((keys: readonly string[]) => {
+    setSelectedMonitorKeys((prev) => {
+      const next = new Set(prev);
+      for (const key of keys) {
         next.add(key);
       }
       return next;
@@ -701,14 +708,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         }),
       );
 
-      if (soundAlertsEnabled) {
-        if (isRecovering) {
-          playRecoveryChime();
-        } else {
-          playOutageChime();
-        }
-      }
-
       if (isRecovering) {
         setIncidents((prev) =>
           prev.map((inc) =>
@@ -791,14 +790,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       }
       flashMonitorRow(key);
     },
-    [
-      flashMonitorRow,
-      incidents.length,
-      monitors,
-      notify,
-      nowEpoch,
-      soundAlertsEnabled,
-    ],
+    [flashMonitorRow, incidents.length, monitors, notify, nowEpoch],
   );
 
   const openNewMonitorForm = useCallback(
@@ -1063,7 +1055,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       liveStreamEnabled,
       demoMode,
       densityMode,
-      soundAlertsEnabled,
       lastProbeTicker,
       selectedProjectFilter,
       defaultProjectForNew,
@@ -1077,8 +1068,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       flashedKeys,
       toasts,
       setDensityMode,
-      setSoundAlertsEnabled,
       toggleSelectMonitorKey,
+      addMonitorKeysToSelection,
       selectAllMonitorKeys,
       clearMonitorSelection,
       setSelectedProjectFilter,
@@ -1105,6 +1096,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       triggerTestNotification,
     }),
     [
+      addMonitorKeysToSelection,
       archiveMonitor,
       channels,
       clearMonitorSelection,
@@ -1138,7 +1130,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       selectedProjectFilter,
       setDatasetPreset,
       simulateOutageTransition,
-      soundAlertsEnabled,
       telemetry,
       toasts,
       toggleBatchPause,

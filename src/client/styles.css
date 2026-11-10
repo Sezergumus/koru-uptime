@@ -123,21 +123,6 @@ body {
   animation: radar-pulse 2.2s infinite ease-in-out;
 }
 
-.spotlight-card {
-  position: relative;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.spotlight-card:hover {
-  background-image: radial-gradient(
-    280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(255, 255, 255, 0.035),
-    transparent 80%
-  );
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-check-flash {
     animation: none;
