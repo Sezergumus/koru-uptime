@@ -66,23 +66,20 @@ Last updated: 2026-11-10.
     - Horizontal latency percentile benchmark distribution bar (`p50`, `p90`, `p95`, `p99`) with tail latency badge in the inspector drawer (`latency-percentile-bar.tsx`).
     - Smart token search syntax (`is:down`, `is:degraded`, `is:issues`, `type:...`, `project:...`, `layer:...`) with quick-insert suggestion pills (`monitors-page.tsx`).
     - Segmented row density mode switcher (`Comfortable` 46px vs `Compact` 36px) for high-density monitoring (`monitors-page.tsx`).
-    - Multi-selection row checkboxes and floating bottom batch action bar (`Run checks`, `Pause`, `Resume`, `Esc` clear) (`batch-actions-bar.tsx`).
-    - Audible NOC chimes via zero-dependency Web Audio API harmonic synthesis (`sound-alerts.ts`), triggering on outage/recovery transitions with sidebar/settings mute toggle.
+    - High-contrast multi-selection checkboxes (`monitor-row.tsx` & `monitor-card.tsx`), `Ctrl/Cmd+Click` toggle, `Shift+Click` range selection, and floating bottom batch action bar (`Run checks`, `Pause`, `Resume`, `Compare (2)`, `Esc` clear) (`batch-actions-bar.tsx`).
     - Live SSE stream radar pulse beacon and real-time probe telemetry ticker in the sidebar (`app-shell.tsx`).
-    - Mouse spotlight glow tracking effect on the workspace inset surface (`styles.css` & `app-shell.tsx`).
     - 30-day SLO error budget burn bar (`error-budget-bar.tsx`) with allowable vs consumed downtime metrics and 99.9%/99.99% targets.
-    - Interactive CLI probe console emulator (`terminal-probe-console.tsx`) in the inspector with low-level DNS/TCP/TLS/HTTP latency breakdowns.
+    - Interactive CLI Simulator (`terminal-probe-console.tsx`) accessible via the inspector `CLI Simulator` tab or row context menu ("Test in CLI Simulator"), showing DNS/TCP/TLS/HTTP latency breakdowns.
     - Visual 7-day incident cascade Gantt timeline chart (`incident-timeline.tsx`) highlighting correlated simultaneous outages.
-    - Side-by-side monitor comparison modal (`monitor-comparison-modal.tsx`) with overlaid 24-hour response curves and comparison table.
-    - High-density tactile grid tile view (`monitor-card.tsx`) with view mode switcher (`List` vs `Grid`).
-    - Multi-criteria monitor sorting (`Latency High→Low`, `Uptime Lowest`, `Issues first`, `Name A→Z`).
-    - Master-detail docked split-screen mode (`viewLayout: 'split' | 'drawer'`) for high-resolution desktop workspaces.
+    - Inline side-by-side two-card monitor comparison view (`monitor-comparison-view.tsx`) with per-card monitor selectors, full metrics, and an overlaid 24-hour response curve.
+    - High-density grid tile view (`monitor-card.tsx`) with view mode switcher (`List` vs `Grid`).
+    - Multi-criteria monitor sorting (`Latency High→Low`, `Uptime Lowest`, `Issues first`, `Name A→Z`) and docked split inspector (`monitors-page.tsx`).
 
 ## Verification evidence
 
 Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the refined mock web UI in `src/client/`):
 
-- `pnpm lint`: passed (103 files).
+- `pnpm lint`: passed (102 files).
 - `pnpm typecheck`: passed (`tsc --noEmit` and `tsc -p tsconfig.client.json --noEmit`).
 - `pnpm test`: 178 passed, none failed or skipped.
 - `pnpm build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`).
