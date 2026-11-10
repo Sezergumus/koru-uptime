@@ -6,6 +6,7 @@ import type { ClientCheckSample } from './types.ts';
 export function LatencyPercentileBar(props: {
   readonly samples: readonly ClientCheckSample[];
   readonly fallbackP95?: number | null;
+  readonly flat?: boolean;
 }) {
   const percentiles = useMemo(() => {
     const valid = props.samples
@@ -46,7 +47,13 @@ export function LatencyPercentileBar(props: {
   };
 
   return (
-    <div className="space-y-2 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3.5">
+    <div
+      className={
+        props.flat
+          ? 'space-y-2'
+          : 'space-y-2 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3.5'
+      }
+    >
       <div className="flex items-center justify-between text-[12.5px]">
         <span className="font-medium text-[#EDEDEF]">Latency distribution</span>
         <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
