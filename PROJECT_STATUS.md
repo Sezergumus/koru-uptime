@@ -56,12 +56,23 @@ Last updated: 2026-11-10.
   - Added client domain models (`project` and `group` dimensions for multi-path project grouping), deterministic 18-monitor and 220-monitor scale datasets with 90-day daily and 24-hour hourly roll-up buckets, time-weighted uptime math (`UP / (UP + DEGRADED + DOWN)`, excluding unobserved/inactive gaps), clean target formatting, YAML/CLI/heartbeat `curl` snippet generators, and public `/status` target/secret sanitization (`test/clientModel.test.ts`).
   - Added an interactive client store with simulated in-place SSE check updates, `koru.yml` ownership guards (`409 Conflict` when attempting to edit or pause YAML-owned monitors while permitting immediate probes), `DEMO_MODE` (`403 Forbidden` mutation guard), anti-flapping transition simulation, project filtering, and dataset preset switching (`Default 18`, `Scale 220`, `First-run empty`, `Loading skeletons`).
   - Built the inset workspace frame with left sidebar project switcher, collapsible project-grouped monitor list (`By project` / `By layer` / `Flat`) with `+ Add path` per project, custom dropdown menus (`custom-select.tsx`), right-click context menus (`context-menu.tsx`), bottom-right floating toast stack (`toast-viewport.tsx`), `450px` right-side inspector drawer (segmented `Overview` and `Configuration & CLI`, 24h SVG p95 latency sparkline, 90d monochrome coverage bar, recent checks, and previous/next monitor navigation), slide-over monitor creation/editing drawer, incidents timeline, engine/SQLite/outbox settings view, project-grouped sanitized public `/status` page, `Cmd/Ctrl+K` command palette with section headers, and keyboard navigation (`J/K`, `Enter`, `Esc`, `N`, `R`, `P`, `E`, `/`, `G M/I/S/P`, `?`).
+  - Added power-user features and visual refinements:
+    - Subtle ambient gradient mesh canvas on the workspace inset background (`styles.css`).
+    - Mini system summary health card in the sidebar (`app-shell.tsx`).
+    - Protocol monogram badges (`Globe`, `Server`, `Network`, `ShieldCheck`, `Clock`) with status-tinted borders and backgrounds (`protocol-badge.tsx`).
+    - Left accent indicator line on selected monitor rows (`before:w-[3px] before:bg-white` in `monitor-row.tsx`).
+    - Rich hover popover cards on 30-day and 90-day uptime bars with date, uptime %, latency metrics, and downtime duration (`uptime-bar.tsx`).
+    - 24-hour SVG sparkline anomaly/spike beacon markers and interactive spike tags (`latency-sparkline.tsx`).
+    - Horizontal latency percentile benchmark distribution bar (`p50`, `p90`, `p95`, `p99`) with tail latency badge in the inspector drawer (`latency-percentile-bar.tsx`).
+    - Smart token search syntax (`is:down`, `is:degraded`, `is:issues`, `type:...`, `project:...`, `layer:...`) with quick-insert suggestion pills (`monitors-page.tsx`).
+    - Segmented row density mode switcher (`Comfortable` 46px vs `Compact` 36px) for high-density monitoring (`monitors-page.tsx`).
+    - Multi-selection row checkboxes and floating bottom batch action bar (`Run checks`, `Pause`, `Resume`, `Esc` clear) (`batch-actions-bar.tsx`).
 
 ## Verification evidence
 
-Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the mock web UI in `src/client/`):
+Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the refined mock web UI in `src/client/`):
 
-- `pnpm lint`: passed (94 files).
+- `pnpm lint`: passed (97 files).
 - `pnpm typecheck`: passed (`tsc --noEmit` and `tsc -p tsconfig.client.json --noEmit`).
 - `pnpm test`: 178 passed, none failed or skipped.
 - `pnpm build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`).
