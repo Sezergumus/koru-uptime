@@ -66,12 +66,12 @@ Last updated: 2026-11-10.
     - Horizontal latency percentile benchmark distribution bar (`p50`, `p90`, `p95`, `p99`) with tail latency badge in the inspector drawer (`latency-percentile-bar.tsx`).
     - Smart token search syntax (`is:down`, `is:degraded`, `is:issues`, `type:...`, `project:...`, `layer:...`) with quick-insert suggestion pills (`monitors-page.tsx`).
     - Segmented row density mode switcher (`Comfortable` 46px vs `Compact` 36px) for high-density monitoring (`monitors-page.tsx`).
-    - High-contrast multi-selection checkboxes (`monitor-row.tsx` & `monitor-card.tsx`), `Ctrl/Cmd+Click` toggle, `Shift+Click` range selection, and floating bottom batch action bar (`Run checks`, `Pause`, `Resume`, `Compare (2)`, `Esc` clear) (`batch-actions-bar.tsx`).
+    - High-contrast multi-selection checkboxes (`monitor-row.tsx` & `monitor-card.tsx`), `Ctrl/Cmd+Click` toggle, view-order `Shift+Click` range selection matching active project/layer grouping, and floating bottom batch action bar (`Run checks`, `Pause`, `Resume`, `Compare (2)`, `Esc` clear) (`batch-actions-bar.tsx`).
     - Live SSE stream radar pulse beacon and real-time probe telemetry ticker in the sidebar (`app-shell.tsx`).
     - 30-day SLO error budget burn bar (`error-budget-bar.tsx`) with allowable vs consumed downtime metrics and 99.9%/99.99% targets.
     - Interactive CLI Simulator (`terminal-probe-console.tsx`) accessible via the inspector `CLI Simulator` tab or row context menu ("Test in CLI Simulator"), showing DNS/TCP/TLS/HTTP latency breakdowns.
     - Visual 7-day incident cascade Gantt timeline chart (`incident-timeline.tsx`) highlighting correlated simultaneous outages.
-    - Inline side-by-side two-card monitor comparison view (`monitor-comparison-view.tsx`) with per-card monitor selectors, full metrics, and an overlaid 24-hour response curve.
+    - Dedicated `/compare` route (`compare-page.tsx`) with two clean side-by-side endpoint cards, hover-scrubbed overlaid 24-hour response curve, and aligned metric diff matrix (deselects sidebar `Monitors` tab so clicking `Monitors` returns directly to the list).
     - High-density grid tile view (`monitor-card.tsx`) with view mode switcher (`List` vs `Grid`).
     - Multi-criteria monitor sorting (`Latency High→Low`, `Uptime Lowest`, `Issues first`, `Name A→Z`) and docked split inspector (`monitors-page.tsx`).
 
