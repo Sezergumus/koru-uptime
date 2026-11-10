@@ -1,13 +1,22 @@
-// Renders a clean Settings view for storage status, notification channels, and koru.yml export.
+// Renders a clean Settings view for storage status, notification channels, sound alerts, and koru.yml export.
+import { Volume2, VolumeX } from 'lucide-react';
 import { useMemo } from 'react';
 import { CopyButton } from './copy-button.tsx';
 import { formatRelativeTime, toFullKoruYaml } from './formatters.ts';
 import { useMonitorStore } from './monitor-store.tsx';
+import { playOutageChime, playRecoveryChime } from './sound-alerts.ts';
 import { StatusDot } from './status-dot.tsx';
 
 export function SettingsPage() {
-  const { monitors, channels, telemetry, nowEpoch, triggerTestNotification } =
-    useMonitorStore();
+  const {
+    monitors,
+    channels,
+    telemetry,
+    nowEpoch,
+    soundAlertsEnabled,
+    setSoundAlertsEnabled,
+    triggerTestNotification,
+  } = useMonitorStore();
 
   const fullYaml = useMemo(
     () => toFullKoruYaml(monitors, telemetry.retention),
@@ -113,6 +122,60 @@ export function SettingsPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Audible NOC Chimes */}
+        <section className="space-y-3">
+          <h2 className="text-[14px] font-medium text-[#EDEDEF]">
+            Audible Alerts &amp; NOC Chimes
+          </h2>
+
+          <div className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                {soundAlertsEnabled ? (
+                  <Volume2 className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-[#8A8F98]" />
+                )}
+                <span className="text-[14px] font-medium text-[#EDEDEF]">
+                  Acoustic transition alerts
+                </span>
+              </div>
+              <p className="text-[12.5px] text-[#8A8F98]">
+                Plays a clean Web Audio harmonic chime when an endpoint confirms
+                DOWN or recovers to UP.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => playOutageChime()}
+                className="h-8 rounded-[5px] border border-white/[0.08] bg-[#141518] px-2.5 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+              >
+                Test Outage
+              </button>
+              <button
+                type="button"
+                onClick={() => playRecoveryChime()}
+                className="h-8 rounded-[5px] border border-white/[0.08] bg-[#141518] px-2.5 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+              >
+                Test Recovery
+              </button>
+              <button
+                type="button"
+                onClick={() => setSoundAlertsEnabled(!soundAlertsEnabled)}
+                className={`h-8 rounded-[5px] border px-3 text-[12.5px] font-medium transition-colors ${
+                  soundAlertsEnabled
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                    : 'border-white/[0.08] bg-[#141518] text-[#8A8F98] hover:text-[#EDEDEF]'
+                }`}
+              >
+                {soundAlertsEnabled ? 'Enabled' : 'Muted'}
+              </button>
+            </div>
           </div>
         </section>
 

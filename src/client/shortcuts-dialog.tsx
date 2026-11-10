@@ -21,11 +21,20 @@ const SHORTCUT_GROUPS = [
     items: [
       { keys: 'J / ↓', label: 'Select next monitor row' },
       { keys: 'K / ↑', label: 'Select previous monitor row' },
-      { keys: 'Esc', label: 'Close inspector drawer or dialog' },
+      { keys: 'Esc', label: 'Clear selection or close inspector' },
       { keys: 'N', label: 'Create new monitor' },
       { keys: 'R', label: 'Run immediate probe on selected monitor' },
       { keys: 'P', label: 'Pause or resume selected UI monitor' },
       { keys: 'E', label: 'Edit selected UI monitor' },
+    ],
+  },
+  {
+    title: 'Smart Tokens & Power Features',
+    items: [
+      { keys: 'is:down / is:issues', label: 'Filter by health status' },
+      { keys: 'type:http / ssl / cron', label: 'Filter by monitor protocol' },
+      { keys: 'project:<name>', label: 'Filter by project group' },
+      { keys: 'Select 2 items', label: 'Trigger side-by-side comparison' },
     ],
   },
 ] as const;

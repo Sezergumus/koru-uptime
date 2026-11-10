@@ -1,11 +1,16 @@
-// Renders the Monitors view with collapsible project grouping, custom dropdowns, smart tokens, and batch actions.
+// Renders the Monitors view with collapsible project grouping, custom dropdowns, smart tokens, grid view, and batch actions.
 import {
+  Activity,
   ChevronDown,
   ChevronRight,
+  Columns2,
   Copy,
   Edit3,
   Eye,
   Filter,
+  LayoutGrid,
+  List,
+  PanelRightClose,
   Pause,
   Play,
   Plus,
@@ -31,6 +36,8 @@ import {
   toKoruCheckCommand,
   toKoruYamlSnippet,
 } from './formatters.ts';
+import { MonitorCard } from './monitor-card.tsx';
+import { MonitorComparisonModal } from './monitor-comparison-modal.tsx';
 import { MonitorInspector } from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
@@ -39,11 +46,27 @@ import type { ClientMonitor } from './types.ts';
 
 type HealthFilter = 'all' | 'issues' | 'paused';
 type GroupingMode = 'project' | 'layer' | 'flat';
+type SortOption =
+  | 'default'
+  | 'latency-desc'
+  | 'uptime-asc'
+  | 'health'
+  | 'name-asc';
+type ViewMode = 'list' | 'grid';
+type ViewLayout = 'drawer' | 'split';
 
 const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
   { value: 'project', label: 'Group: By project' },
   { value: 'layer', label: 'Group: By layer' },
   { value: 'flat', label: 'Group: Flat list' },
+];
+
+const SORT_OPTIONS: readonly SelectOption<SortOption>[] = [
+  { value: 'default', label: 'Sort: Default' },
+  { value: 'latency-desc', label: 'Sort: Latency (High → Low)' },
+  { value: 'uptime-asc', label: 'Sort: Uptime (Lowest)' },
+  { value: 'health', label: 'Sort: Issues first' },
+  { value: 'name-asc', label: 'Sort: Name (A → Z)' },
 ];
 
 const QUICK_SMART_TOKENS = [
@@ -180,6 +203,10 @@ export function MonitorsPage() {
 
   const [healthFilter, setHealthFilter] = useState<HealthFilter>('all');
   const [groupingMode, setGroupingMode] = useState<GroupingMode>('project');
+  const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [viewLayout, setViewLayout] = useState<ViewLayout>('drawer');
+  const [comparePair, setComparePair] = useState<[string, string] | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -199,10 +226,10 @@ export function MonitorsPage() {
     });
   }, []);
 
-  const filteredMonitors = useMemo(() => {
+  const filteredMonitors = useMemo<readonly ClientMonitor[]>(() => {
     const parsed = parseSmartQuery(query);
 
-    return monitors.filter((m) => {
+    const filtered = monitors.filter((m) => {
       if (
         selectedProjectFilter !== null &&
         m.project !== selectedProjectFilter
@@ -285,7 +312,36 @@ export function MonitorsPage() {
 
       return true;
     });
-  }, [healthFilter, monitors, query, selectedProjectFilter]);
+
+    if (sortBy === 'latency-desc') {
+      return [...filtered].sort(
+        (a, b) => (b.latestLatencyMs ?? 0) - (a.latestLatencyMs ?? 0),
+      );
+    }
+    if (sortBy === 'uptime-asc') {
+      return [...filtered].sort(
+        (a, b) =>
+          (computeTimeWeightedUptimePct(a.dailyRollups) ?? 100) -
+          (computeTimeWeightedUptimePct(b.dailyRollups) ?? 100),
+      );
+    }
+    if (sortBy === 'health') {
+      const rank = (m: ClientMonitor) =>
+        m.health === 'DOWN'
+          ? 0
+          : m.health === 'DEGRADED'
+            ? 1
+            : m.health === 'UNKNOWN'
+              ? 2
+              : 3;
+      return [...filtered].sort((a, b) => rank(a) - rank(b));
+    }
+    if (sortBy === 'name-asc') {
+      return [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return filtered;
+  }, [healthFilter, monitors, query, selectedProjectFilter, sortBy]);
 
   const groupedSections = useMemo(() => {
     if (groupingMode === 'flat') {
@@ -366,6 +422,17 @@ export function MonitorsPage() {
           icon: Zap,
           onSelect: () => simulateOutageTransition(monitor.key),
         },
+        {
+          id: 'compare',
+          label: 'Compare with another monitor...',
+          icon: Activity,
+          onSelect: () => {
+            const other = monitors.find((m) => m.key !== monitor.key);
+            if (other) {
+              setComparePair([monitor.key, other.key]);
+            }
+          },
+        },
         { kind: 'divider', id: 'div-1' },
         {
           id: 'edit',
@@ -427,6 +494,7 @@ export function MonitorsPage() {
     },
     [
       archiveMonitor,
+      monitors,
       openEditMonitorForm,
       pushToast,
       runCheckNow,
@@ -679,49 +747,124 @@ export function MonitorsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Density switcher */}
+          <div className="flex items-center gap-2.5">
+            {/* View Mode Switcher: List vs Grid */}
             <div className="inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
               <button
                 type="button"
-                onClick={() => setDensityMode('comfortable')}
-                title="Comfortable row density (46px)"
-                className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                  densityMode === 'comfortable'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                onClick={() => setViewMode('list')}
+                title="List view"
+                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
                     : 'text-[#8A8F98] hover:text-[#EDEDEF]'
                 }`}
               >
-                Comfortable
+                <List className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setDensityMode('compact')}
-                title="Compact row density (36px)"
-                className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                  densityMode === 'compact'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                onClick={() => setViewMode('grid')}
+                title="Grid tile view"
+                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
                     : 'text-[#8A8F98] hover:text-[#EDEDEF]'
                 }`}
               >
-                Compact
+                <LayoutGrid className="h-3.5 w-3.5" />
               </button>
             </div>
 
+            {/* Density switcher (in list mode) */}
+            {viewMode === 'list' ? (
+              <div className="hidden sm:inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
+                <button
+                  type="button"
+                  onClick={() => setDensityMode('comfortable')}
+                  title="Comfortable row density (46px)"
+                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                    densityMode === 'comfortable'
+                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                  }`}
+                >
+                  Comfortable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDensityMode('compact')}
+                  title="Compact row density (36px)"
+                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
+                    densityMode === 'compact'
+                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
+                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+                  }`}
+                >
+                  Compact
+                </button>
+              </div>
+            ) : null}
+
+            {/* Split / Drawer Layout Switcher */}
+            <button
+              type="button"
+              onClick={() =>
+                setViewLayout((prev) =>
+                  prev === 'drawer' ? 'split' : 'drawer',
+                )
+              }
+              title={
+                viewLayout === 'split'
+                  ? 'Switch to floating drawer mode'
+                  : 'Dock inspector into split column mode'
+              }
+              className={`hidden md:inline-flex h-7 items-center gap-1 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2 text-[11.5px] font-medium transition-colors ${
+                viewLayout === 'split'
+                  ? 'bg-[#1D1F24] text-[#EDEDEF]'
+                  : 'text-[#8A8F98] hover:text-[#EDEDEF]'
+              }`}
+            >
+              {viewLayout === 'split' ? (
+                <>
+                  <Columns2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Split</span>
+                </>
+              ) : (
+                <>
+                  <PanelRightClose className="h-3.5 w-3.5" />
+                  <span>Drawer</span>
+                </>
+              )}
+            </button>
+
+            {/* Sorting Dropdown */}
+            <CustomSelect<SortOption>
+              ariaLabel="Sort monitors"
+              size="sm"
+              className="w-[145px]"
+              value={sortBy}
+              options={SORT_OPTIONS}
+              onChange={setSortBy}
+            />
+
+            {/* Grouping Dropdown */}
             <CustomSelect<GroupingMode>
               ariaLabel="Grouping mode"
               size="sm"
-              className="w-[152px]"
+              className="w-[140px]"
               value={groupingMode}
               options={GROUPING_OPTIONS}
               onChange={setGroupingMode}
             />
 
-            <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
-              <span>30d availability</span>
-              <span className="w-[60px] text-right">Latency</span>
-              <span className="w-4" />
-            </div>
+            {viewMode === 'list' ? (
+              <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
+                <span>30d availability</span>
+                <span className="w-[60px] text-right">Latency</span>
+                <span className="w-4" />
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -792,26 +935,48 @@ export function MonitorsPage() {
               </button>
             </div>
           ) : groupingMode === 'flat' ? (
-            <div role="listbox" aria-label="Monitors list">
-              {filteredMonitors.map((monitor) => (
-                <MonitorRow
-                  key={monitor.key}
-                  monitor={monitor}
-                  density={densityMode}
-                  isSelected={monitor.key === selectedMonitorKey}
-                  isChecked={selectedMonitorKeys.has(monitor.key)}
-                  isFlashed={flashedKeys.has(monitor.key)}
-                  showProjectBadge
-                  onSelect={(key) =>
-                    setSelectedMonitorKey(
-                      key === selectedMonitorKey ? null : key,
-                    )
-                  }
-                  onToggleCheck={toggleSelectMonitorKey}
-                  onContextMenu={handleRowContextMenu}
-                />
-              ))}
-            </div>
+            viewMode === 'grid' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6">
+                {filteredMonitors.map((monitor) => (
+                  <MonitorCard
+                    key={monitor.key}
+                    monitor={monitor}
+                    isSelected={monitor.key === selectedMonitorKey}
+                    isChecked={selectedMonitorKeys.has(monitor.key)}
+                    isFlashed={flashedKeys.has(monitor.key)}
+                    onSelect={(key) =>
+                      setSelectedMonitorKey(
+                        key === selectedMonitorKey ? null : key,
+                      )
+                    }
+                    onToggleCheck={toggleSelectMonitorKey}
+                    onRunCheck={runCheckNow}
+                    onContextMenu={handleRowContextMenu}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div role="listbox" aria-label="Monitors list">
+                {filteredMonitors.map((monitor) => (
+                  <MonitorRow
+                    key={monitor.key}
+                    monitor={monitor}
+                    density={densityMode}
+                    isSelected={monitor.key === selectedMonitorKey}
+                    isChecked={selectedMonitorKeys.has(monitor.key)}
+                    isFlashed={flashedKeys.has(monitor.key)}
+                    showProjectBadge
+                    onSelect={(key) =>
+                      setSelectedMonitorKey(
+                        key === selectedMonitorKey ? null : key,
+                      )
+                    }
+                    onToggleCheck={toggleSelectMonitorKey}
+                    onContextMenu={handleRowContextMenu}
+                  />
+                ))}
+              </div>
+            )
           ) : (
             <div role="listbox" aria-label="Grouped monitors list">
               {groupedSections.map((section) => {
@@ -922,8 +1087,29 @@ export function MonitorsPage() {
                       </div>
                     </div>
 
-                    {!isCollapsed
-                      ? section.items.map((monitor) => (
+                    {!isCollapsed ? (
+                      viewMode === 'grid' ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6 pt-3">
+                          {section.items.map((monitor) => (
+                            <MonitorCard
+                              key={monitor.key}
+                              monitor={monitor}
+                              isSelected={monitor.key === selectedMonitorKey}
+                              isChecked={selectedMonitorKeys.has(monitor.key)}
+                              isFlashed={flashedKeys.has(monitor.key)}
+                              onSelect={(key) =>
+                                setSelectedMonitorKey(
+                                  key === selectedMonitorKey ? null : key,
+                                )
+                              }
+                              onToggleCheck={toggleSelectMonitorKey}
+                              onRunCheck={runCheckNow}
+                              onContextMenu={handleRowContextMenu}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        section.items.map((monitor) => (
                           <MonitorRow
                             key={monitor.key}
                             monitor={monitor}
@@ -941,7 +1127,8 @@ export function MonitorsPage() {
                             onContextMenu={handleRowContextMenu}
                           />
                         ))
-                      : null}
+                      )
+                    ) : null}
                   </div>
                 );
               })}
@@ -950,12 +1137,20 @@ export function MonitorsPage() {
         </div>
       </div>
 
-      {/* Right-Side Inspector Drawer */}
+      {/* Right-Side Inspector Drawer / Docked Split Column */}
       {selectedMonitor !== null ? (
-        <MonitorInspector
-          monitor={selectedMonitor}
-          onClose={() => setSelectedMonitorKey(null)}
-        />
+        <div
+          className={
+            viewLayout === 'split'
+              ? 'hidden md:flex h-full w-[450px] shrink-0 border-l border-white/[0.08] overflow-hidden'
+              : 'fixed top-0 right-0 bottom-0 z-40 flex shadow-2xl'
+          }
+        >
+          <MonitorInspector
+            monitor={selectedMonitor}
+            onClose={() => setSelectedMonitorKey(null)}
+          />
+        </div>
       ) : null}
 
       <ContextMenuOverlay
@@ -963,7 +1158,25 @@ export function MonitorsPage() {
         onClose={() => setContextMenu(null)}
       />
 
-      <BatchActionsBar />
+      <BatchActionsBar onCompare={(pair) => setComparePair(pair)} />
+
+      {comparePair !== null
+        ? (() => {
+            const m1 = monitors.find((m) => m.key === comparePair[0]);
+            const m2 = monitors.find((m) => m.key === comparePair[1]);
+            if (!m1 || !m2) {
+              return null;
+            }
+            return (
+              <MonitorComparisonModal
+                monitorA={m1}
+                monitorB={m2}
+                onClose={() => setComparePair(null)}
+                onInspect={(key) => setSelectedMonitorKey(key)}
+              />
+            );
+          })()
+        : null}
     </div>
   );
 }

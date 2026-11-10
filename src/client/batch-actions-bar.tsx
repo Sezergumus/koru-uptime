@@ -1,8 +1,10 @@
 // Renders a floating bottom-center batch action bar when multiple monitors are selected.
-import { Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Activity, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useMonitorStore } from './monitor-store.tsx';
 
-export function BatchActionsBar() {
+export function BatchActionsBar(props: {
+  readonly onCompare?: (keys: [string, string]) => void;
+}) {
   const {
     selectedMonitorKeys,
     clearMonitorSelection,
@@ -37,6 +39,21 @@ export function BatchActionsBar() {
           <Play className="h-3 w-3 text-emerald-400" />
           <span>Run checks</span>
         </button>
+
+        {count === 2 && props.onCompare !== undefined ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedArray[0] && selectedArray[1]) {
+                props.onCompare?.([selectedArray[0], selectedArray[1]]);
+              }
+            }}
+            className="inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border border-cyan-500/20 bg-cyan-500/10 px-3 text-[12.5px] font-medium text-cyan-400 hover:bg-cyan-500/20"
+          >
+            <Activity className="h-3 w-3" />
+            <span>Compare (2)</span>
+          </button>
+        ) : null}
 
         <button
           type="button"
