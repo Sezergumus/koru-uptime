@@ -1,5 +1,5 @@
 // Renders the slide-over form for creating or editing a UI-owned monitor with live koru.yml preview.
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
@@ -657,13 +657,23 @@ export function MonitorFormDrawer() {
             </label>
           </div>
 
-          <label className="flex items-center gap-2.5 text-[13px] text-[#8A8F98]">
+          <label className="group flex cursor-pointer items-center gap-3 text-[13px] text-[#8A8F98] transition-colors select-none hover:text-[#EDEDEF]">
             <input
               type="checkbox"
               checked={publishedOnStatusPage}
               onChange={(e) => setPublishedOnStatusPage(e.target.checked)}
-              className="rounded border-white/20 bg-[#08090A]"
+              className="sr-only peer"
             />
+            <span
+              aria-hidden="true"
+              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-white/30 ${
+                publishedOnStatusPage
+                  ? 'border-white bg-[#EDEDEF] text-[#08090A]'
+                  : 'border-white/20 bg-[#08090A] text-transparent group-hover:border-white/35'
+              }`}
+            >
+              <Check className="h-3.5 w-3.5 stroke-[3]" />
+            </span>
             <span>
               Publish sanitized availability on public{' '}
               <code className="font-mono-tabular text-[#EDEDEF]">/status</code>{' '}
