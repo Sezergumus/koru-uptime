@@ -69,6 +69,20 @@ export function MonitorFormDrawer() {
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMonitorForm();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [closeMonitorForm, isOpen]);
+
+  useEffect(() => {
     if (editingMonitor) {
       setKey(editingMonitor.key);
       setName(editingMonitor.name);
@@ -271,8 +285,23 @@ export function MonitorFormDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-[520px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]">
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close monitor form"
+        onClick={closeMonitorForm}
+        className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          editingMonitor
+            ? `Edit monitor · ${editingMonitor.key}`
+            : 'New monitor'
+        }
+        className="relative z-10 flex h-full w-full max-w-[520px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]"
+      >
         <div className="flex h-12 items-center justify-between border-b border-white/[0.06] px-4">
           <div>
             <h2 className="text-[13.5px] font-semibold text-[#EDEDEF]">
