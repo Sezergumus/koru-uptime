@@ -1,5 +1,6 @@
-// Applies a validated YAML monitor set to storage as one idempotent, all-or-nothing diff.
+// Applies a validated YAML configuration (channels, monitors, secrets) to storage atomically.
 import type { MonitorInput, StoredMonitor } from '../shared/storageTypes.ts';
+import { type KoruConfig, resolveConfigSecrets } from './config.ts';
 import type { KoruDatabase } from './db.ts';
 import { StorageError } from './storageError.ts';
 
@@ -20,6 +21,18 @@ type StorageForSync = Pick<
   | 'setMonitorMode'
 >;
 
+type StorageForFullSync = StorageForSync &
+  Pick<
+    KoruDatabase,
+    | 'listChannels'
+    | 'upsertChannel'
+    | 'deleteChannel'
+    | 'setSecret'
+    | 'deleteSecret'
+    | 'deleteSecretsForOwner'
+    | 'ensureHeartbeatToken'
+  >;
+
 function allMonitors(storage: StorageForSync): StoredMonitor[] {
   const monitors: StoredMonitor[] = [];
   for (let afterKey = ''; ; ) {
@@ -39,9 +52,13 @@ function differs(existing: StoredMonitor, input: MonitorInput): boolean {
   return (
     existing.name !== input.name ||
     JSON.stringify(existing.config) !== JSON.stringify(input.config) ||
-    existing.intervalSeconds !== input.intervalSeconds ||
-    existing.failureThreshold !== input.failureThreshold ||
-    existing.recoveryThreshold !== input.recoveryThreshold
+    existing.intervalSeconds !== (input.intervalSeconds ?? 60) ||
+    existing.failureThreshold !== (input.failureThreshold ?? 3) ||
+    existing.recoveryThreshold !== (input.recoveryThreshold ?? 2) ||
+    existing.project !== (input.project ?? 'Default') ||
+    existing.group !== (input.group ?? 'General') ||
+    existing.publishedOnStatusPage !== (input.publishedOnStatusPage ?? false) ||
+    JSON.stringify(existing.channels) !== JSON.stringify(input.channels ?? [])
   );
 }
 
@@ -104,4 +121,111 @@ export function syncYamlMonitors(
     }
     return { created, updated, reactivated, archived, unchanged };
   });
+}
+
+export function syncYamlConfiguration(
+  storage: StorageForFullSync,
+  config: KoruConfig,
+  options: {
+    readonly env?: NodeJS.ProcessEnv | undefined;
+    readonly secretKey?: string | undefined;
+  } = {},
+): {
+  readonly summary: SyncSummary;
+  readonly secretKey: Buffer | undefined;
+  readonly heartbeatTokens: Readonly<Record<string, string>>;
+} {
+  const resolved = resolveConfigSecrets(
+    config,
+    options.env,
+    options.secretKey ?? options.env?.KORU_SECRET_KEY,
+  );
+  const heartbeatTokens: Record<string, string> = {};
+  const summary = storage.atomically(() => {
+    const existingChannels = new Map(
+      storage.listChannels().map((ch) => [ch.key, ch]),
+    );
+    const wantedChannels = new Set<string>();
+    for (const channel of config.channels) {
+      wantedChannels.add(channel.key);
+      const current = existingChannels.get(channel.key);
+      if (current && current.source !== 'yaml') {
+        throw new StorageError(
+          'SOURCE_CONFLICT',
+          `Channel key ${channel.key} belongs to a UI-created channel. Rename the YAML channel or remove the UI channel.`,
+        );
+      }
+      storage.upsertChannel(channel);
+      const chSecrets = resolved.channels[channel.key];
+      const secretKey = resolved.secretKey;
+      if (secretKey && chSecrets) {
+        const syncSecret = (field: string, value: string | undefined) => {
+          if (value !== undefined) {
+            storage.setSecret('channel', channel.key, field, value, secretKey);
+          } else {
+            storage.deleteSecret('channel', channel.key, field);
+          }
+        };
+        syncSecret('url', chSecrets.url);
+        syncSecret('secret', chSecrets.secret);
+        syncSecret('username', chSecrets.username);
+        syncSecret('password', chSecrets.password);
+        syncSecret('bot_token', chSecrets.botToken);
+        syncSecret(
+          'headers',
+          chSecrets.headers ? JSON.stringify(chSecrets.headers) : undefined,
+        );
+      } else {
+        storage.deleteSecretsForOwner('channel', channel.key);
+      }
+    }
+
+    const syncSummary = syncYamlMonitors(storage, config.monitors);
+
+    for (const channel of existingChannels.values()) {
+      if (channel.source === 'yaml' && !wantedChannels.has(channel.key)) {
+        storage.deleteChannel(channel.key);
+      }
+    }
+
+    for (const monitor of config.monitors) {
+      if (monitor.config.type === 'HEARTBEAT') {
+        const issued = storage.ensureHeartbeatToken(monitor.key);
+        if (issued) {
+          heartbeatTokens[monitor.key] = issued.token;
+        }
+      }
+      const monSecrets = resolved.monitors[monitor.key];
+      if (resolved.secretKey && monSecrets) {
+        if (monSecrets.url !== undefined) {
+          storage.setSecret(
+            'monitor',
+            monitor.key,
+            'url',
+            monSecrets.url,
+            resolved.secretKey,
+          );
+        } else {
+          storage.deleteSecret('monitor', monitor.key, 'url');
+        }
+        if (monSecrets.headers !== undefined) {
+          storage.setSecret(
+            'monitor',
+            monitor.key,
+            'headers',
+            JSON.stringify(monSecrets.headers),
+            resolved.secretKey,
+          );
+        } else {
+          storage.deleteSecret('monitor', monitor.key, 'headers');
+        }
+      } else {
+        storage.deleteSecretsForOwner('monitor', monitor.key);
+      }
+    }
+
+    return syncSummary;
+  });
+
+  return { summary, secretKey: resolved.secretKey, heartbeatTokens };
 }

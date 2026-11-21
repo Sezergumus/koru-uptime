@@ -1,6 +1,8 @@
 // Renders the sanitized public /status page grouped by project with monochrome availability bars.
 import { FolderGit2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fetchPublicStatusApi } from './api.ts';
+import { KORU_BRAND } from './brand.ts';
 import {
   formatDurationSeconds,
   formatUptimePct,
@@ -8,16 +10,50 @@ import {
   formatUtcTimestamp,
   toPublicStatusSnapshot,
 } from './formatters.ts';
+import { KoruLogo } from './koru-logo.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusBadge, StatusDot } from './status-dot.tsx';
+import type { PublicStatusSnapshot } from './types.ts';
 
 export function PublicStatusPage() {
-  const { monitors, incidents, nowEpoch } = useMonitorStore();
+  const { backendMode, monitors, incidents, nowEpoch } = useMonitorStore();
+  const [liveSnapshot, setLiveSnapshot] = useState<PublicStatusSnapshot | null>(
+    null,
+  );
 
-  const snapshot = useMemo(
+  useEffect(() => {
+    if (backendMode !== 'live') return;
+    let active = true;
+    void fetchPublicStatusApi()
+      .then((snap) => {
+        if (active) setLiveSnapshot(snap);
+      })
+      .catch(() => undefined);
+
+    const source = new EventSource('/api/public/events');
+    source.addEventListener('statusUpdate', (event) => {
+      if (!active) return;
+      const snap = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as PublicStatusSnapshot;
+      setLiveSnapshot(snap);
+    });
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [backendMode]);
+
+  const previewSnapshot = useMemo(
     () => toPublicStatusSnapshot(monitors, incidents, nowEpoch),
     [incidents, monitors, nowEpoch],
   );
+  const snapshot =
+    backendMode === 'live' && liveSnapshot ? liveSnapshot : previewSnapshot;
+  const effectiveNow =
+    backendMode === 'live' && liveSnapshot
+      ? liveSnapshot.generatedAt
+      : nowEpoch;
 
   const groupedByProject = useMemo(() => {
     const map = new Map<string, typeof snapshot.monitors>();
@@ -40,6 +76,20 @@ export function PublicStatusPage() {
   return (
     <div className="flex-1 overflow-y-auto px-8 py-6">
       <div className="mx-auto max-w-3xl space-y-8">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <KoruLogo
+              state={bannerDotState}
+              size={20}
+              className="shrink-0 text-[#EDEDEF]"
+            />
+            <span className="text-[15px] font-semibold tracking-tight text-[#EDEDEF]">
+              {KORU_BRAND.name}
+            </span>
+          </div>
+          <span className="text-[12.5px] text-[#7A8089]">System Status</span>
+        </header>
+
         {/* Overall Headline Banner */}
         <div className="flex items-center justify-between rounded-[6px] border border-white/[0.08] bg-[#0F1012] p-5">
           <div className="flex items-center gap-3.5">
@@ -49,7 +99,7 @@ export function PublicStatusPage() {
               size="md"
             />
             <div>
-              <h1 className="text-[17px] font-semibold tracking-tight text-[#EDEDEF]">
+              <h1 className="heading-display text-[17px] font-semibold text-[#EDEDEF]">
                 {snapshot.headline}
               </h1>
               <p className="mt-0.5 text-[12.5px] text-[#8A8F98]">
@@ -138,7 +188,8 @@ export function PublicStatusPage() {
           <div className="divide-y divide-white/[0.06] rounded-[6px] border border-white/[0.06] bg-[#0F1012]">
             {snapshot.incidents.map((inc) => {
               const isOpen = inc.resolvedAt === null;
-              const duration = (inc.resolvedAt ?? nowEpoch) - inc.confirmedAt;
+              const duration =
+                (inc.resolvedAt ?? effectiveNow) - inc.confirmedAt;
               return (
                 <div
                   key={inc.id}
@@ -166,6 +217,14 @@ export function PublicStatusPage() {
             })}
           </div>
         </section>
+
+        <footer className="flex items-center justify-between border-t border-white/[0.06] pt-4 text-[12px] text-[#62666D]">
+          <span className="inline-flex items-center gap-2">
+            <KoruLogo monochrome size={14} className="text-[#62666D]" />
+            <span>{KORU_BRAND.name}</span>
+          </span>
+          <span>{KORU_BRAND.tagline}</span>
+        </footer>
       </div>
     </div>
   );

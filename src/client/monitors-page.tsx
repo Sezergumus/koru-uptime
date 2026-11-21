@@ -42,6 +42,10 @@ import {
 } from './monitor-inspector.tsx';
 import { MonitorRow } from './monitor-row.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from './segmented-control.tsx';
 import { StatusDot, type VisualState } from './status-dot.tsx';
 import type { ClientMonitor } from './types.ts';
 
@@ -54,6 +58,35 @@ type SortOption =
   | 'health'
   | 'name-asc';
 type ViewMode = 'list' | 'grid';
+type DensityValue = 'comfortable' | 'compact';
+
+const VIEW_MODE_OPTIONS: readonly SegmentedOption<ViewMode>[] = [
+  {
+    value: 'list',
+    label: <List className="h-3.5 w-3.5" />,
+    title: 'List view',
+    ariaLabel: 'List view',
+  },
+  {
+    value: 'grid',
+    label: <LayoutGrid className="h-3.5 w-3.5" />,
+    title: 'Grid tile view',
+    ariaLabel: 'Grid tile view',
+  },
+];
+
+const DENSITY_OPTIONS: readonly SegmentedOption<DensityValue>[] = [
+  {
+    value: 'comfortable',
+    label: 'Comfortable',
+    title: 'Comfortable row density (46px)',
+  },
+  {
+    value: 'compact',
+    label: 'Compact',
+    title: 'Compact row density (36px)',
+  },
+];
 
 const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
   { value: 'project', label: 'Group: By project' },
@@ -697,22 +730,31 @@ export function MonitorsPage() {
     (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
   ).length;
 
+  const healthFilterOptions = useMemo<readonly SegmentedOption<HealthFilter>[]>(
+    () => [
+      { value: 'all', label: 'All', count: filteredMonitors.length },
+      { value: 'issues', label: 'Issues', count: issueCount },
+      { value: 'paused', label: 'Paused', count: pausedCount },
+    ],
+    [filteredMonitors.length, issueCount, pausedCount],
+  );
+
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Page Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
           <div className="flex items-center gap-3">
             <div>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+                <h1 className="heading-display text-[18px] font-semibold text-[#EDEDEF]">
                   {selectedProjectFilter ?? 'Monitors'}
                 </h1>
                 {selectedProjectFilter !== null ? (
                   <button
                     type="button"
                     onClick={() => setSelectedProjectFilter(null)}
-                    className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF]"
+                    className="pressable inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                   >
                     <span>All projects</span>
                     <X className="h-3 w-3" />
@@ -732,23 +774,32 @@ export function MonitorsPage() {
           <div className="flex items-center gap-3">
             {/* Quick token suggestions */}
             <div className="hidden items-center gap-1.5 xl:flex">
-              <span className="text-[11px] text-[#62666D]">Tokens:</span>
+              <span className="text-[11px] text-[#7A8089]">Tokens:</span>
               {QUICK_SMART_TOKENS.map((token) => {
-                const isActive = query.includes(token);
+                const activeTokens = query.trim().split(/\s+/).filter(Boolean);
+                const isActive = activeTokens.some(
+                  (t) => t.toLowerCase() === token,
+                );
                 return (
                   <button
                     key={token}
                     type="button"
                     onClick={() => {
                       setQuery((prev) => {
-                        if (prev.includes(token)) {
-                          return prev.replace(token, '').trim();
+                        const tokens = prev.trim().split(/\s+/).filter(Boolean);
+                        const exists = tokens.some(
+                          (t) => t.toLowerCase() === token,
+                        );
+                        if (exists) {
+                          return tokens
+                            .filter((t) => t.toLowerCase() !== token)
+                            .join(' ');
                         }
-                        return `${prev ? `${prev.trim()} ` : ''}${token} `;
+                        return `${tokens.join(' ')}${tokens.length > 0 ? ' ' : ''}${token} `;
                       });
                       searchInputRef.current?.focus();
                     }}
-                    className={`inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] transition-colors ${
+                    className={`pressable inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                       isActive
                         ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
                         : 'border-white/[0.06] bg-[#0B0C0E] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
@@ -761,21 +812,21 @@ export function MonitorsPage() {
             </div>
 
             <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#62666D]" />
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#7A8089]" />
               <input
                 ref={searchInputRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter endpoints... (is:down, /)"
-                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/20 focus:outline-none"
+                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#7A8089] focus:border-white/20 focus:outline-none"
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search query"
-                  className="absolute right-2.5 text-[#62666D] hover:text-[#EDEDEF]"
+                  className="pressable absolute right-2.5 text-[#7A8089] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -785,7 +836,7 @@ export function MonitorsPage() {
             <button
               type="button"
               onClick={() => openNewMonitorForm()}
-              className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
+              className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
             >
               <Plus className="h-4 w-4" />
               <span>New monitor</span>
@@ -795,88 +846,34 @@ export function MonitorsPage() {
 
         {/* Filter Tabs + Custom Grouping Dropdown + Density Switcher */}
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All', count: filteredMonitors.length },
-                { id: 'issues', label: 'Issues', count: issueCount },
-                { id: 'paused', label: 'Paused', count: pausedCount },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setHealthFilter(tab.id)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${
-                  healthFilter === tab.id
-                    ? 'bg-[#141518] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono-tabular text-[12px] text-[#62666D]">
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<HealthFilter>
+            ariaLabel="Health filter"
+            size="sm"
+            value={healthFilter}
+            options={healthFilterOptions}
+            onChange={setHealthFilter}
+          />
 
           <div className="flex items-center gap-2.5">
             {/* View Mode Switcher: List vs Grid */}
-            <div className="inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                title="List view"
-                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
-                  viewMode === 'list'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Grid tile view"
-                className={`inline-flex h-full items-center justify-center rounded-[3px] px-2 transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-[#1D1F24] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <SegmentedControl<ViewMode>
+              ariaLabel="View mode"
+              size="sm"
+              value={viewMode}
+              options={VIEW_MODE_OPTIONS}
+              onChange={setViewMode}
+            />
 
             {/* Density switcher (in list mode) */}
             {viewMode === 'list' ? (
-              <div className="hidden sm:inline-flex h-7 items-center rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] p-0.5 text-[11.5px]">
-                <button
-                  type="button"
-                  onClick={() => setDensityMode('comfortable')}
-                  title="Comfortable row density (46px)"
-                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                    densityMode === 'comfortable'
-                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
-                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                  }`}
-                >
-                  Comfortable
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDensityMode('compact')}
-                  title="Compact row density (36px)"
-                  className={`inline-flex h-full items-center rounded-[3px] px-2 font-medium transition-colors ${
-                    densityMode === 'compact'
-                      ? 'bg-[#1D1F24] text-[#EDEDEF] shadow-sm'
-                      : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                  }`}
-                >
-                  Compact
-                </button>
+              <div className="hidden sm:block">
+                <SegmentedControl<DensityValue>
+                  ariaLabel="Row density"
+                  size="sm"
+                  value={densityMode}
+                  options={DENSITY_OPTIONS}
+                  onChange={setDensityMode}
+                />
               </div>
             ) : null}
 
@@ -901,7 +898,7 @@ export function MonitorsPage() {
             />
 
             {viewMode === 'list' ? (
-              <div className="hidden items-center gap-5 text-[12px] text-[#62666D] lg:flex">
+              <div className="hidden items-center gap-5 text-[12px] text-[#7A8089] lg:flex">
                 <span>30d availability</span>
                 <span className="w-[60px] text-right">Latency</span>
                 <span className="w-4" />
@@ -911,7 +908,11 @@ export function MonitorsPage() {
         </div>
 
         {/* Monitor List */}
-        <div className="flex-1 overflow-y-auto">
+        <div
+          className={`flex-1 overflow-y-auto ${
+            selectedMonitorKeys.size > 0 ? 'pb-20' : ''
+          }`}
+        >
           {datasetPreset === 'loading' ? (
             <div>
               {SKELETON_ROW_KEYS.map((rowKey) => (
@@ -1017,8 +1018,8 @@ export function MonitorsPage() {
                 const isCollapsed = collapsedSections.has(section.sectionName);
                 return (
                   <div key={section.sectionName}>
-                    {/* Collapsible Project / Layer Header */}
-                    <div className="group flex h-10 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/75 px-6">
+                    {/* Collapsible Sticky Project / Layer Header */}
+                    <div className="group sticky top-0 z-10 surface-translucent flex h-10 items-center justify-between border-b border-white/[0.06] px-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
                       <button
                         type="button"
                         onClick={() => toggleSection(section.sectionName)}
@@ -1082,18 +1083,18 @@ export function MonitorsPage() {
                             items,
                           });
                         }}
-                        className="flex h-full flex-1 items-center gap-2.5 text-left"
+                        className="flex h-full flex-1 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                       >
                         {isCollapsed ? (
-                          <ChevronRight className="h-4 w-4 text-[#62666D]" />
+                          <ChevronRight className="h-4 w-4 text-[#7A8089]" />
                         ) : (
-                          <ChevronDown className="h-4 w-4 text-[#62666D]" />
+                          <ChevronDown className="h-4 w-4 text-[#7A8089]" />
                         )}
                         <StatusDot state={section.state} />
                         <span className="text-[13.5px] font-semibold text-[#EDEDEF]">
                           {section.sectionName}
                         </span>
-                        <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                        <span className="font-mono-tabular text-[12px] text-[#7A8089]">
                           {section.items.length}{' '}
                           {section.items.length === 1
                             ? 'endpoint'
@@ -1108,7 +1109,7 @@ export function MonitorsPage() {
                             onClick={() =>
                               openNewMonitorForm(section.sectionName)
                             }
-                            className="inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/[0.05] hover:text-[#EDEDEF]"
+                            className="hover-reveal pressable inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                           >
                             <Plus className="h-3 w-3" />
                             <span>Add path</span>
@@ -1161,6 +1162,15 @@ export function MonitorsPage() {
             </div>
           )}
         </div>
+
+        <BatchActionsBar
+          onCompare={(pair) => {
+            clearMonitorSelection();
+            navigate(
+              `/compare?a=${encodeURIComponent(pair[0])}&b=${encodeURIComponent(pair[1])}`,
+            );
+          }}
+        />
       </div>
 
       {/* Docked Right-Side Inspector */}
@@ -1176,15 +1186,6 @@ export function MonitorsPage() {
       <ContextMenuOverlay
         menu={contextMenu}
         onClose={() => setContextMenu(null)}
-      />
-
-      <BatchActionsBar
-        onCompare={(pair) => {
-          clearMonitorSelection();
-          navigate(
-            `/compare?a=${encodeURIComponent(pair[0])}&b=${encodeURIComponent(pair[1])}`,
-          );
-        }}
       />
     </div>
   );

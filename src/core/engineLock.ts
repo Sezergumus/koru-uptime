@@ -225,3 +225,95 @@ export class EngineLock {
     );
   }
 }
+
+export type PublicLockInfo = {
+  readonly pid: number;
+  readonly hostname: string;
+  readonly createdAt: number;
+  readonly heartbeatAt: number;
+};
+
+export function inspectEngineLock(
+  directory: string,
+): PublicLockInfo | undefined {
+  const path = join(realpathSync(directory), ENGINE_LOCK_FILE);
+  let stats: ReturnType<typeof lstatSync>;
+  try {
+    stats = lstatSync(path);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return undefined;
+    }
+    throw new StorageError(
+      'LOCK_IO_ERROR',
+      'Cannot inspect engine.lock in the data directory.',
+      { cause: error },
+    );
+  }
+  if (!stats.isFile()) {
+    throw new StorageError(
+      'LOCK_IO_ERROR',
+      'engine.lock must be a regular file.',
+    );
+  }
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!parsed || typeof parsed !== 'object') {
+    throw new StorageError('LOCK_IO_ERROR', 'engine.lock is malformed.');
+  }
+  const rec = parsed as Partial<LockRecord>;
+  if (
+    typeof rec.pid !== 'number' ||
+    typeof rec.hostname !== 'string' ||
+    typeof rec.createdAt !== 'number' ||
+    typeof rec.heartbeatAt !== 'number'
+  ) {
+    throw new StorageError('LOCK_IO_ERROR', 'engine.lock is malformed.');
+  }
+  return {
+    pid: rec.pid,
+    hostname: rec.hostname,
+    createdAt: rec.createdAt,
+    heartbeatAt: rec.heartbeatAt,
+  };
+}
+
+function isLocalPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EPERM') {
+      return true;
+    }
+    return false;
+  }
+}
+
+export function unlockEngineDirectory(
+  directory: string,
+  options: { readonly confirm?: boolean; readonly force?: boolean } = {},
+): { readonly removed: boolean; readonly holder?: PublicLockInfo } {
+  const holder = inspectEngineLock(directory);
+  if (!holder) {
+    return { removed: false };
+  }
+  if (!options.confirm) {
+    throw new StorageError(
+      'DIRECTORY_LOCKED',
+      `Data directory is locked by PID ${holder.pid} on ${holder.hostname}. Re-run with --confirm after verifying the process is inactive.`,
+    );
+  }
+  if (
+    !options.force &&
+    holder.hostname === hostname() &&
+    isLocalPidAlive(holder.pid)
+  ) {
+    throw new StorageError(
+      'DIRECTORY_LOCKED',
+      `Recorded local process PID ${holder.pid} is still alive. Stop it gracefully instead of forcing unlock.`,
+    );
+  }
+  const path = join(realpathSync(directory), ENGINE_LOCK_FILE);
+  unlinkSync(path);
+  return { removed: true, holder };
+}

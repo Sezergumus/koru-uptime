@@ -1,5 +1,6 @@
-// Renders a monitor endpoint row with left accent indicator, protocol monogram, and density options.
+// Renders a monitor endpoint row with left accent indicator, protocol badge, and density options.
 import { Check, ChevronRight } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { formatCleanTarget, formatLatencyMs } from './formatters.ts';
 import { ProtocolBadge } from './protocol-badge.tsx';
 import { resolveVisualState, StatusDot } from './status-dot.tsx';
@@ -21,8 +22,15 @@ export function MonitorRow(props: {
   ) => void;
 }) {
   const { monitor, density = 'comfortable' } = props;
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const visualState = resolveVisualState(monitor.health, monitor.mode);
   const cleanTarget = formatCleanTarget(monitor.config);
+
+  useEffect(() => {
+    if (props.isSelected) {
+      rowRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [props.isSelected]);
 
   const isCompact = density === 'compact';
   const rowHeightClass = isCompact ? 'h-[36px]' : 'h-[46px]';
@@ -31,6 +39,7 @@ export function MonitorRow(props: {
 
   return (
     <div
+      ref={rowRef}
       role="option"
       tabIndex={0}
       aria-selected={props.isSelected}
@@ -57,11 +66,11 @@ export function MonitorRow(props: {
           props.onSelect(monitor.key);
         }
       }}
-      className={`group relative flex ${rowHeightClass} cursor-pointer items-center justify-between border-b border-white/[0.05] px-6 transition-colors duration-150 select-none ${
+      className={`group relative flex ${rowHeightClass} cursor-pointer items-center justify-between border-b border-white/[0.05] px-6 transition-colors duration-150 select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30 ${
         props.isSelected
           ? 'before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-[2px] before:bg-white bg-[#141518] text-[#EDEDEF]'
           : props.isChecked
-            ? 'bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1]'
+            ? 'bg-white/[0.04] hover:bg-white/[0.07]'
             : 'bg-transparent hover:bg-[#141518]/65'
       } ${props.isFlashed ? 'animate-check-flash' : ''}`}
     >
@@ -72,14 +81,15 @@ export function MonitorRow(props: {
             type="button"
             title="Select monitor (or Ctrl/Shift+Click row)"
             aria-label={`Select ${monitor.name}`}
+            aria-pressed={props.isChecked}
             onClick={(e) => {
               e.stopPropagation();
               props.onToggleCheck?.(monitor.key, e.shiftKey);
             }}
-            className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-all ${
+            className={`pressable inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
               props.isChecked
-                ? 'border-emerald-400 bg-emerald-400 text-[#08090A] shadow-[0_0_8px_rgba(52,211,153,0.35)]'
-                : 'border-white/35 bg-white/[0.05] text-transparent group-hover:border-white/60 group-hover:bg-white/[0.09] hover:!border-emerald-400 hover:!bg-emerald-400/15'
+                ? 'border-[#EDEDEF] bg-[#EDEDEF] text-[#08090A]'
+                : 'border-white/25 bg-white/[0.03] text-transparent group-hover:border-white/50 group-hover:bg-white/[0.07] hover:!border-white/75'
             }`}
           >
             <Check className="h-3.5 w-3.5 stroke-[3]" />
@@ -105,7 +115,7 @@ export function MonitorRow(props: {
         >
           <span>{cleanTarget}</span>
           {props.showProjectBadge ? (
-            <span className="ml-2.5 font-sans text-[11.5px] text-[#62666D]">
+            <span className="ml-2.5 font-sans text-[11.5px] text-[#7A8089]">
               · {monitor.project}
             </span>
           ) : null}
@@ -125,10 +135,10 @@ export function MonitorRow(props: {
         </span>
 
         <ChevronRight
-          className={`h-4 w-4 text-[#62666D] transition-opacity ${
+          className={`h-4 w-4 transition-opacity duration-150 ${
             props.isSelected
               ? 'opacity-100 text-[#EDEDEF]'
-              : 'opacity-0 group-hover:opacity-100'
+              : 'hover-reveal text-[#7A8089]'
           }`}
         />
       </div>

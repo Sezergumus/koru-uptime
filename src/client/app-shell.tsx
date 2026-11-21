@@ -7,20 +7,26 @@ import {
   FolderGit2,
   Globe,
   HelpCircle,
+  LogOut,
   Play,
   Plus,
   Settings,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
+import { KORU_BRAND, type VisualState } from './brand.ts';
 import { ContextMenuOverlay, type ContextMenuState } from './context-menu.tsx';
 import { computeTimeWeightedUptimePct, formatUptimePct } from './formatters.ts';
+import { KoruLogo, useDynamicFavicon } from './koru-logo.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
-import { StatusDot, type VisualState } from './status-dot.tsx';
+import { StatusDot } from './status-dot.tsx';
 import { ToastViewport } from './toast-viewport.tsx';
 
 export function AppShell(props: { readonly children: ReactNode }) {
   const {
+    backendMode,
+    authState,
+    logout,
     monitors,
     incidents,
     telemetry,
@@ -186,6 +192,8 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const overallState =
     downCount > 0 ? 'DOWN' : degradedCount > 0 ? 'DEGRADED' : 'UP';
 
+  useDynamicFavicon(overallState);
+
   const navItems = [
     {
       to: '/monitors',
@@ -226,18 +234,22 @@ export function AppShell(props: { readonly children: ReactNode }) {
       <aside className="flex w-[236px] shrink-0 flex-col bg-[#08090A] px-3 py-3">
         <div className="flex h-10 items-center justify-between px-2.5">
           <div className="flex items-center gap-2.5">
-            <StatusDot state={overallState} />
+            <KoruLogo
+              state={overallState}
+              size={20}
+              className="shrink-0 text-[#EDEDEF]"
+            />
             <span className="text-[15px] font-semibold tracking-tight text-[#EDEDEF]">
-              Koru
+              {KORU_BRAND.name}
             </span>
             {liveStreamEnabled ? (
               <span
                 title="Live SSE stream connected"
-                className="flex h-2 w-2 rounded-full bg-emerald-400 animate-radar-pulse"
+                className="flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-radar-pulse"
               />
             ) : null}
           </div>
-          <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
+          <span className="font-mono-tabular text-[11.5px] text-[#7A8089]">
             v0.1.0
           </span>
         </div>
@@ -246,13 +258,13 @@ export function AppShell(props: { readonly children: ReactNode }) {
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
-            className="btn-tactile flex h-9 w-full items-center justify-between rounded-[6px] border border-white/[0.07] bg-[#0F1012] px-3 text-[13px] text-[#8A8F98] transition-colors hover:border-white/[0.14] hover:text-[#EDEDEF]"
+            className="btn-tactile flex h-9 w-full items-center justify-between rounded-[6px] border border-white/[0.07] bg-[#0F1012] px-3 text-[13px] text-[#8A8F98] hover:border-white/[0.14] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <span className="inline-flex items-center gap-2">
-              <Command className="h-3.5 w-3.5 text-[#62666D]" />
+              <Command className="h-3.5 w-3.5 text-[#7A8089]" />
               <span>Search or jump...</span>
             </span>
-            <kbd className="font-mono-tabular text-[11.5px] text-[#62666D]">
+            <kbd className="font-mono-tabular text-[11.5px] text-[#7A8089]">
               ⌘K
             </kbd>
           </button>
@@ -275,7 +287,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                     setSelectedProjectFilter(null);
                   }
                 }}
-                className={`flex h-8.5 items-center justify-between rounded-[6px] px-2.5 text-[13.5px] font-medium transition-colors ${
+                className={`pressable flex h-8.5 items-center justify-between rounded-[6px] px-2.5 text-[13.5px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                   isActive
                     ? 'bg-[#141518] text-[#EDEDEF]'
                     : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
@@ -294,7 +306,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                     className={`rounded-full px-1.5 py-0.2 font-mono-tabular text-[11.5px] ${
                       item.isDanger
                         ? 'bg-[#EF4444]/15 font-medium text-[#EF4444]'
-                        : 'text-[#62666D]'
+                        : 'text-[#7A8089]'
                     }`}
                   >
                     {item.count}
@@ -307,9 +319,9 @@ export function AppShell(props: { readonly children: ReactNode }) {
 
         {/* Projects Navigation Section */}
         <div className="mt-6 flex-1 overflow-y-auto">
-          <div className="mb-1.5 flex items-center justify-between px-2.5 text-[11.5px] font-medium text-[#62666D]">
+          <div className="mb-1.5 flex items-center justify-between px-2.5 text-[11.5px] font-medium text-[#7A8089]">
             <span className="inline-flex items-center gap-1.5">
-              <FolderGit2 className="h-3.5 w-3.5" />
+              <FolderGit2 className="h-3.5 w-3.5 text-[#62666D]" />
               <span>Projects</span>
             </span>
             <span className="font-mono-tabular">{projectSummaries.length}</span>
@@ -377,7 +389,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                       ],
                     });
                   }}
-                  className={`flex h-8.5 w-full items-center justify-between rounded-[6px] px-2.5 text-left text-[13px] transition-colors ${
+                  className={`pressable flex h-8.5 w-full items-center justify-between rounded-[6px] px-2.5 text-left text-[13px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     isSelected
                       ? 'bg-[#141518] font-medium text-[#EDEDEF]'
                       : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
@@ -387,7 +399,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                     <StatusDot state={proj.state} />
                     <span className="truncate">{proj.name}</span>
                   </span>
-                  <span className="ml-2 shrink-0 font-mono-tabular text-[11.5px] text-[#62666D]">
+                  <span className="ml-2 shrink-0 font-mono-tabular text-[11.5px] text-[#7A8089]">
                     {proj.count}
                   </span>
                 </button>
@@ -404,7 +416,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
               {formatUptimePct(overallUptimePct)}
             </span>
           </div>
-          <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[#62666D]">
+          <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[#7A8089]">
             <span>
               {monitors.length} probes · {telemetry.schedulerConcurrencyLimit}{' '}
               workers
@@ -417,16 +429,24 @@ export function AppShell(props: { readonly children: ReactNode }) {
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   lastProbeTicker.status === 'DOWN'
-                    ? 'bg-rose-500'
+                    ? 'bg-[#EF4444]'
                     : lastProbeTicker.status === 'DEGRADED'
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
+                      ? 'bg-[#F59E0B]'
+                      : 'bg-[#10B981]'
                 }`}
               />
               <span className="truncate text-[#EDEDEF] max-w-[120px]">
                 {lastProbeTicker.name}
               </span>
-              <span className="ml-auto font-mono-tabular text-emerald-400">
+              <span
+                className={`ml-auto font-mono-tabular ${
+                  lastProbeTicker.status === 'DOWN'
+                    ? 'text-[#EF4444]'
+                    : lastProbeTicker.status === 'DEGRADED'
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#10B981]'
+                }`}
+              >
                 {lastProbeTicker.latencyMs}ms
               </span>
             </div>
@@ -434,11 +454,11 @@ export function AppShell(props: { readonly children: ReactNode }) {
         </div>
 
         {/* Footer */}
-        <div className="border-t border-white/[0.06] pt-3 px-2">
+        <div className="border-t border-white/[0.06] pt-3 px-2 space-y-2">
           <button
             type="button"
             onClick={() => setShortcutsOpen(true)}
-            className="flex w-full items-center justify-between text-[12.5px] text-[#8A8F98] transition-colors hover:text-[#EDEDEF]"
+            className="pressable flex w-full items-center justify-between rounded-[5px] py-0.5 text-[12.5px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <span className="inline-flex items-center gap-2">
               <HelpCircle className="h-3.5 w-3.5 text-[#62666D]" />
@@ -448,6 +468,18 @@ export function AppShell(props: { readonly children: ReactNode }) {
               ?
             </kbd>
           </button>
+          {backendMode === 'live' && authState.authenticated ? (
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="pressable flex w-full items-center justify-between rounded-[5px] py-0.5 text-[12.5px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+            >
+              <span className="inline-flex items-center gap-2">
+                <LogOut className="h-3.5 w-3.5 text-[#62666D]" />
+                <span>Sign out ({authState.username ?? 'admin'})</span>
+              </span>
+            </button>
+          ) : null}
         </div>
       </aside>
 

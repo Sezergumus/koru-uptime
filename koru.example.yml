@@ -1,0 +1,46 @@
+# Example declarative configuration for Koru (koru validate / koru run / koru serve).
+version: 1
+
+defaults:
+  interval_seconds: 60
+  timeout_ms: 10000
+  failure_threshold: 3
+  recovery_threshold: 2
+  channels:
+    - console-ops
+
+retention:
+  raw_hours: 24
+  hourly_days: 30
+  daily_days: 400
+
+channels:
+  - key: console-ops
+    name: Console Events
+    type: CONSOLE
+    enabled: true
+  # - key: ops-webhook
+  #   name: Operations Webhook
+  #   type: WEBHOOK
+  #   url: https://hooks.example.com/koru
+  #   secret: ${KORU_WEBHOOK_SECRET}
+
+monitors:
+  - key: api-health
+    name: API Health
+    type: HTTP
+    url: https://example.com/health
+    expected_status: 200
+    project: Core Platform
+    group: Public API
+    published: true
+
+  - key: tls-cert
+    name: Public TLS Certificate
+    type: SSL
+    host: example.com
+    port: 443
+    warn_days: 14
+    project: Core Platform
+    group: Edge & TLS
+    published: true

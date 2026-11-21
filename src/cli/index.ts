@@ -1,15 +1,23 @@
 #!/usr/bin/env node
-// Runs database-free checks and keeps network diagnostics out of CLI error output.
+// Dispatches Koru CLI subcommands while keeping one-shot and API client commands free of SQLite.
 import { readFileSync } from 'node:fs';
 import { runProbe } from '../core/probes/index.ts';
 import { parseCheck, UsageError } from './arguments.ts';
 import { runValidate } from './validate.ts';
 
-const HELP = `koru — uptime checks and configuration validation
+const HELP = `koru - lightweight self-hosted uptime monitoring engine
 
 Usage: koru check <target> [options]
-       koru validate --config <file> [--json]
-       koru run --config <file> [--data-dir <dir>] [--json]
+       koru init [--dir <dir>] [--data-dir <dir>] [--config <file>] [--env-file <file>] [--username <name>] [--password-stdin] [--force]
+       koru validate --config <file> [--mode run|serve] [--json]
+       koru run --config <file> [--data-dir <dir>] [--env-file <file>] [--quiet] [--log-level <level>] [--json]
+       koru serve [--config <file>] [--data-dir <dir>] [--env-file <file>] [--host <addr>] [--port <port>] [--headless] [--trust-proxy] [--tls-cert <file> --tls-key <file>] [--demo] [--json]
+       koru setup [--data-dir <dir>] [--env-file <file>] [--username <name>] [--password-stdin] [--if-missing]
+       koru status [--url <baseUrl>] [--token <token>] [--env-file <file>] [--json]
+       koru backup [--data-dir <dir>] --out <file>
+       koru unlock [--data-dir <dir>] --confirm [--force]
+       koru rotate-key [--data-dir <dir>] [--env-file <file>]
+       koru purge-history [--data-dir <dir>] --key <monitorKey> --confirm
 
 Targets:
   https://example.com/health     HTTP status (200–299 by default)
@@ -17,7 +25,7 @@ Targets:
   dns://example.com              DNS lookup (A by default)
   ssl://example.com:443          Verified TLS certificate and expiry
 
-Options:
+Options (check):
   --timeout <ms>                Overall timeout, 1–300000 (default 10000)
   --json                        Emit one sanitized JSON result
   --status <code>               HTTP: exact expected status
@@ -30,17 +38,8 @@ Options:
   --help, -h                     Show this help
   --version, -v                  Show package version
 
-validate checks a koru.yml file without probing, opening SQLite, or creating
-files. Exit 2 reports an invalid file.
-
-run syncs the YAML-owned monitors into --data-dir (default ./data), owns that
-directory exclusively, and prints sanitized events until SIGINT/SIGTERM. Output
-is JSON lines with --json, LOG_FORMAT=json, or a non-terminal stdout. Restart it
-to apply configuration changes. A signal-initiated graceful stop exits 0.
-
-Exit: 0 UP/valid/stopped; 1 DOWN/DEGRADED; 2 usage or invalid configuration;
+Exit: 0 UP/valid/stopped; 1 DOWN/DEGRADED/runtime error; 2 usage or invalid configuration;
       130 SIGINT; 143 SIGTERM.
-Server and UI commands are planned; see the project spec.
 `;
 
 async function main(): Promise<void> {
@@ -59,6 +58,15 @@ async function main(): Promise<void> {
     process.stdout.write(`${pkg.version}\n`);
     return;
   }
+  if (args[0] === 'init') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runInit } = await import('./init.ts');
+    process.exitCode = await runInit(args.slice(1));
+    return;
+  }
   if (args[0] === 'validate') {
     if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
       process.stdout.write(HELP);
@@ -72,14 +80,76 @@ async function main(): Promise<void> {
       process.stdout.write(HELP);
       return;
     }
-    // Loaded lazily so one-shot commands never import SQLite.
     const { runContinuous } = await import('./run.ts');
     process.exitCode = await runContinuous(args.slice(1));
     return;
   }
+  if (args[0] === 'serve') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runServe } = await import('./serve.ts');
+    process.exitCode = await runServe(args.slice(1));
+    return;
+  }
+  if (args[0] === 'setup') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runSetup } = await import('./setup.ts');
+    process.exitCode = await runSetup(args.slice(1));
+    return;
+  }
+  if (args[0] === 'status') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runStatus } = await import('./status.ts');
+    process.exitCode = await runStatus(args.slice(1));
+    return;
+  }
+  if (args[0] === 'backup') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runBackup } = await import('./adminOps.ts');
+    process.exitCode = await runBackup(args.slice(1));
+    return;
+  }
+  if (args[0] === 'unlock') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runUnlock } = await import('./adminOps.ts');
+    process.exitCode = await runUnlock(args.slice(1));
+    return;
+  }
+  if (args[0] === 'rotate-key') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runRotateKey } = await import('./adminOps.ts');
+    process.exitCode = await runRotateKey(args.slice(1));
+    return;
+  }
+  if (args[0] === 'purge-history') {
+    if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
+      process.stdout.write(HELP);
+      return;
+    }
+    const { runPurgeHistory } = await import('./adminOps.ts');
+    process.exitCode = await runPurgeHistory(args.slice(1));
+    return;
+  }
   if (args[0] !== 'check') {
     throw new UsageError(
-      'This command is not available yet. Run koru --help for supported usage.',
+      'Unknown command. Run koru --help for supported usage.',
     );
   }
   if (args.length === 2 && ['--help', '-h'].includes(args[1] ?? '')) {
@@ -122,14 +192,16 @@ async function main(): Promise<void> {
           ? signalExitCode
           : 1;
   } finally {
-    process.removeListener('SIGINT', interrupt);
-    process.removeListener('SIGTERM', terminate);
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', terminate);
   }
 }
 
-await main().catch((error: unknown) => {
-  process.stderr.write(
-    `koru: ${error instanceof UsageError ? error.message : 'Unexpected error. Check configuration and retry.'}\n`,
-  );
-  process.exitCode = 2;
+main().catch((error: unknown) => {
+  const message =
+    error instanceof UsageError
+      ? error.message
+      : 'Check failed due to an unexpected error.';
+  process.stderr.write(`koru: ${message}\n`);
+  process.exitCode = error instanceof UsageError ? 2 : 1;
 });

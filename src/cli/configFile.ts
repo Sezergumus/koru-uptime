@@ -1,7 +1,9 @@
 // Parses config-command options and reads koru.yml without echoing paths or file contents.
+import { lstatSync, readFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { KoruConfig } from '../core/config.ts';
+import type { ConfigMode, KoruConfig } from '../core/config.ts';
 import { ConfigError, MAX_CONFIG_BYTES, parseConfig } from '../core/config.ts';
 import { UsageError } from './arguments.ts';
 
@@ -10,7 +12,12 @@ export type ConfigCommandOptions = {
   readonly json: boolean;
 };
 
-export function parseConfigOptions(
+export type OptionalConfigCommandOptions = {
+  readonly configPath: string | undefined;
+  readonly json: boolean;
+};
+
+export function parseOptionalConfigOptions(
   command: string,
   args: string[],
   extra: Record<string, { type: 'string' | 'boolean' }> = {},
@@ -38,19 +45,41 @@ export function parseConfigOptions(
       `koru ${command} takes no positional arguments. Run koru --help for usage.`,
     );
   }
-  if (typeof values.config !== 'string' || values.config === '') {
-    throw new UsageError(`koru ${command} requires --config <file>.`);
-  }
+  const configPath =
+    typeof values.config === 'string' && values.config !== ''
+      ? values.config
+      : undefined;
   return {
     values,
     options: {
-      configPath: values.config,
+      configPath,
       json: values.json === true,
+    } satisfies OptionalConfigCommandOptions,
+  };
+}
+
+export function parseConfigOptions(
+  command: string,
+  args: string[],
+  extra: Record<string, { type: 'string' | 'boolean' }> = {},
+) {
+  const result = parseOptionalConfigOptions(command, args, extra);
+  if (!result.options.configPath) {
+    throw new UsageError(`koru ${command} requires --config <file>.`);
+  }
+  return {
+    values: result.values,
+    options: {
+      configPath: result.options.configPath,
+      json: result.options.json,
     } satisfies ConfigCommandOptions,
   };
 }
 
-export async function readConfigFile(path: string): Promise<KoruConfig> {
+export async function readConfigFile(
+  path: string,
+  mode: ConfigMode = 'run',
+): Promise<KoruConfig> {
   let text: string;
   try {
     const handle = await open(path, 'r');
@@ -73,7 +102,16 @@ export async function readConfigFile(path: string): Promise<KoruConfig> {
       'Unable to read the configuration file as UTF-8 text. Check its path and permissions.',
     );
   }
-  return parseConfig(text);
+  const baseDir = dirname(resolve(path));
+  const readCaFile = (caPath: string): string => {
+    const resolved = resolve(baseDir, caPath);
+    const stat = lstatSync(resolved);
+    if (!stat.isFile() || stat.size > MAX_CONFIG_BYTES) {
+      throw new Error('Invalid CA file.');
+    }
+    return readFileSync(resolved, 'utf8');
+  };
+  return parseConfig(text, { mode, readCaFile });
 }
 
 export function reportConfigIssues(

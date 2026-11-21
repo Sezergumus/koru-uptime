@@ -36,7 +36,7 @@ export function CopyButton(props: {
       type="button"
       onClick={handleCopy}
       title={props.title ?? 'Copy to clipboard'}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-white/[0.03] px-2.5 text-[12.5px] font-medium text-[#8A8F98] transition-colors duration-150 hover:border-white/[0.14] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none ${props.className ?? ''}`}
+      className={`pressable inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-white/[0.03] px-2.5 text-[12.5px] font-medium text-[#8A8F98] hover:border-white/[0.14] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${props.className ?? ''}`}
     >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-[#10B981]" />

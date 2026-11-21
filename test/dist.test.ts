@@ -106,7 +106,7 @@ test('compiled storage applies migrations and preserves records across a reopen'
   first.close();
   const second = storage.openDatabase(fixture.directory);
   fixture.cleanup(() => second.close());
-  assert.equal(second.schemaVersion, 2);
+  assert.equal(second.schemaVersion, 4);
   assert.deepEqual(second.getMonitor('api'), monitor);
   assert.equal(second.listChecks('api')[0]?.result.status, 'UP');
 });
@@ -216,4 +216,69 @@ test('compiled run syncs YAML, records history, and stops on an injected signal'
   fixture.cleanup(() => db.close());
   assert.ok(db.listChecks('loopback').length >= 1);
   assert.equal(db.getMonitor('loopback')?.source, 'yaml');
+});
+
+test('compiled serve serves dist/client SPA and authenticated API', async (t) => {
+  const fixture = temporaryStorage(t);
+  const target = await tcpFixture(t);
+  const config = join(fixture.directory, 'koru.yml');
+  const data = join(fixture.directory, 'data');
+  writeFileSync(
+    config,
+    `version: 1\nmonitors:\n  - { key: loopback, name: Loopback, type: TCP, host: 127.0.0.1, port: ${target.port}, interval_seconds: 5, timeout_ms: 500 }\n`,
+  );
+  const serveModule = (await import(
+    new URL('../dist/cli/serve.js', import.meta.url).href
+  )) as typeof import('../src/cli/serve.ts');
+  const signals = new EventEmitter();
+  let readyUrl = '';
+  let resolveReady: () => void = () => {};
+  const ready = new Promise<void>((r) => {
+    resolveReady = r;
+  });
+  const token = 'compiled-dist-token-1234';
+  const serve = serveModule.runServe(
+    [
+      '--config',
+      config,
+      '--data-dir',
+      data,
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '0',
+      '--json',
+    ],
+    {
+      stdout: { write: () => undefined },
+      stderr: { write: () => undefined },
+      signals,
+      environment: { KORU_API_TOKEN: token },
+      onReady: (info) => {
+        readyUrl = info.url;
+        resolveReady();
+      },
+    },
+  );
+  await ready;
+  try {
+    const htmlRes = await fetch(`${readyUrl}/`);
+    assert.equal(htmlRes.status, 200);
+    assert.match(htmlRes.headers.get('content-type') ?? '', /text\/html/);
+    const html = await htmlRes.text();
+    assert.match(html, /Koru/);
+
+    const unauth = await fetch(`${readyUrl}/api/monitors`);
+    assert.equal(unauth.status, 401);
+
+    const auth = await fetch(`${readyUrl}/api/monitors`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(auth.status, 200);
+    const body = (await auth.json()) as { monitors: { key: string }[] };
+    assert.equal(body.monitors[0]?.key, 'loopback');
+  } finally {
+    signals.emit('SIGTERM');
+    assert.equal(await serve, 0);
+  }
 });

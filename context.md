@@ -1,8 +1,8 @@
-# Koru — Project Context & Guidelines
+# Koru: Project Context & Guidelines
 
 > This file is the **working agreement** for anyone (human or AI agent) building Koru.
 > The full product spec lives in [`koru_architecture_and_project_documentation.md`](koru_architecture_and_project_documentation.md).
-> If this file and the spec disagree, **raise it and update both** — never silently pick one.
+> If this file and the spec disagree, **raise it and update both**; never silently pick one.
 
 ---
 
@@ -16,7 +16,7 @@ Koru is a **developer-focused**, self-hosted uptime and health monitoring engine
 
 1. **Resource efficiency is a feature.** Every dependency, timer, query, and allocation must justify itself. Target: idle RSS under 100 MB for `koru serve`, lower for headless.
 2. **Native first.** Use Node built-ins (`fetch`, `node:net`, `node:dns`, `node:tls`, `node:crypto`, `node:test`, `node:util` `parseArgs`) before reaching for a package.
-3. **Core is UI-agnostic.** `src/core/**` must never import from `src/server/**`, `src/client/**`, Express, or any UI code. Adapters depend on core — never the reverse.
+3. **Core is UI-agnostic.** `src/core/**` must never import from `src/server/**`, `src/client/**`, Express, or any UI code. Adapters depend on core, never the reverse.
 4. **Headless is a first-class mode, not an afterthought.** Every feature must work (or fail clearly) in `koru run` and `koru serve --headless`.
 5. **Honest claims only.** README numbers (RAM, latency, throughput) must come from measurements we can reproduce.
 6. **Secure by default.** Auth on, secrets encrypted, public endpoints minimal and sanitized.
@@ -29,7 +29,7 @@ Koru is a **developer-focused**, self-hosted uptime and health monitoring engine
 | --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Runtime         | **Node.js ≥ 24** (`engines`), eventual Docker image on **Node 26 LTS**   | Support maintained LTS releases; CI covers 24 and 26. Review support at each LTS EOL, without an odd/even version rule.                                                                                                          |
 | Language        | TypeScript **5.8+ within 5.x**, `strict: true`, ESM (`"type": "module"`) | Backend uses `NodeNext`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, and `rewriteRelativeImportExtensions`. Use explicit `.ts` relative imports and `import type`. Frontend gets a separate Vite/JSX tsconfig when introduced. |
-| Dev runner      | `node --watch src/cli/index.ts`                                          | Native type stripping — no `tsx`/`ts-node`.                                                                                                                                                                                      |
+| Dev runner      | `node --watch src/cli/index.ts`                                          | Native type stripping, no `tsx`/`ts-node`.                                                                                                                                                                                       |
 | Build           | `tsc` → `dist/`                                                          | Published package ships compiled JS.                                                                                                                                                                                             |
 | Database        | `better-sqlite3`, raw SQL, no ORM                                        | Re-evaluate built-in `node:sqlite` in Phase 4.                                                                                                                                                                                   |
 | Config file     | `yaml` package                                                           | Only parser dependency allowed.                                                                                                                                                                                                  |
@@ -69,7 +69,7 @@ src/shared/   → types shared across all of the above (no runtime logic)
 
 - Apply PRAGMAs on every connection: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `temp_store=MEMORY`, `cache_size=-8000`, `busy_timeout=5000`. `auto_vacuum=INCREMENTAL` must be set **before** the first table is created.
 - **INTEGER** primary keys and **INTEGER Unix epoch seconds (UTC)** for all timestamps. No ISO strings, no `datetime('now')`.
-- External/public identifiers use a stable `key` or a random token — never expose internal row IDs as security boundaries.
+- External/public identifiers use a stable `key` or a random token; never expose internal row IDs as security boundaries.
 - Schema changes go through numbered migrations tracked in `settings.schema_version`. Never edit a shipped migration.
 - Always use prepared statements (`db.prepare(...)`), cached per database connection for hot paths. Never interpolate values into SQL strings.
 - `p95` uses the nearest-rank method on successful checks in JS. Persist a mergeable latency histogram alongside exact hourly p95; daily/long-range p95 is explicitly approximate. Never average percentiles. Roll-ups must complete before raw retention deletes their source data.
@@ -104,7 +104,7 @@ Histogram version 1 uses 1 ms upper-edge bins through 300,000 ms. Larger finite 
 
 ---
 
-## 8. Design Guidelines — "If Linear Built Koru"
+## 8. Design Guidelines: "If Linear Built Koru"
 
 **The north-star question for every screen:** _"If the Linear team designed a monitoring tool for developers, what would this look like?"_
 If a design choice wouldn't feel at home inside Linear, it doesn't belong in Koru.
@@ -112,7 +112,7 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 ### 8.1 Design Philosophy
 
 - **Built for developers, not for executives.** No vanity dashboards, giant gauges, neon glows, or "NOC wall" aesthetics. Engineers want signal, speed, and density.
-- **Calm by default, loud only when it matters.** The UI is quiet grayscale until something is wrong — then color carries the message instantly.
+- **Calm by default, loud only when it matters.** The UI is quiet grayscale until something is wrong, then color carries the message instantly.
 - **Speed is a design feature.** Every interaction feels instant: optimistic updates, no full-page spinners, no layout shift when live data arrives.
 - **Keyboard-first, mouse-friendly.** Everything is reachable with the keyboard; the mouse is optional, never required.
 - **Opinionated defaults.** Sensible intervals, retries, and thresholds out of the box. Settings exist, but users shouldn't need them to get value.
@@ -149,7 +149,7 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 ### 8.4 Voice & Copy
 
 - Short, precise, lowercase-friendly, technical. Like a good commit message.
-- Prefer verbs: "Run check", "Pause", "Copy URL" — not "Click here to…".
+- Prefer verbs: "Run check", "Pause", "Copy URL", not "Click here to…".
 - No exclamation marks, no emoji in the product UI, no marketing language.
 - Times are relative with exact timestamp on hover ("3m ago" → `2026-11-07 04:12:09 UTC`).
 
@@ -161,7 +161,7 @@ Before merging any UI work, confirm:
 - [ ] Is color used only to communicate state?
 - [ ] Do all changing numbers use tabular mono digits and avoid layout shift?
 - [ ] Is every action reachable via keyboard and the command palette?
-- [ ] Is the density right — no wasted card padding, no cramped text?
+- [ ] Is the density right (no wasted card padding, no cramped text)?
 - [ ] Are loading, empty, and error states designed, not defaulted?
 - [ ] Does it stay fast with 200+ monitors and live SSE updates?
 
@@ -179,7 +179,7 @@ Before merging any UI work, confirm:
 | 5    | Roll-up (hourly/daily, p95, prune, incremental vacuum, WAL checkpoint)                                                           |
 | 6    | `koru.yml` loader + idempotent sync + `koru run` with console notifier                                                           |
 
-Then Phase 2 (alerting, heartbeats, headless CLI), Phase 3 (UI), Phase 4 (extensions) — see the spec's roadmap.
+Then Phase 2 (alerting, heartbeats, headless CLI), Phase 3 (UI), and Phase 4 (extensions); see the spec's roadmap.
 
 The first delivery ends at step 2. Future commands must fail clearly until implemented. Runtime dependencies are introduced only when a delivered feature needs them. The CLI must be tested both from `.ts` sources and from compiled `dist/` output.
 

@@ -1,4 +1,4 @@
-// Manages client monitor state, anti-flapping transitions, YAML ownership guards, and simulated SSE events.
+// Manages client monitor state, live koru serve API/SSE hydration, and standalone preview mode.
 import {
   createContext,
   type ReactNode,
@@ -8,6 +8,21 @@ import {
   useMemo,
   useState,
 } from 'react';
+import {
+  ApiError,
+  createChannelApi,
+  createMonitorApi,
+  deleteChannelApi,
+  fetchSession,
+  fetchWorkspaceApi,
+  loginApi,
+  logoutApi,
+  runMonitorCheckApi,
+  setMonitorModeApi,
+  setMonitorPublishedApi,
+  triggerTestChannelApi,
+  updateMonitorApi,
+} from './api.ts';
 import {
   createStressMonitors,
   INITIAL_CHANNELS,
@@ -28,6 +43,14 @@ import type {
   OutboxEntry,
 } from './types.ts';
 
+export type BackendMode = 'checking' | 'live' | 'preview';
+
+export type AuthState = {
+  readonly authenticated: boolean;
+  readonly setupRequired: boolean;
+  readonly username?: string;
+};
+
 export type MonitorFormDraft = {
   readonly key: string;
   readonly name: string;
@@ -38,6 +61,23 @@ export type MonitorFormDraft = {
   readonly failureThreshold: number;
   readonly recoveryThreshold: number;
   readonly publishedOnStatusPage: boolean;
+  readonly channels?: readonly string[];
+};
+
+export type ChannelFormDraft = {
+  readonly key: string;
+  readonly name: string;
+  readonly type: NotificationChannel['type'];
+  readonly url?: string;
+  readonly secret?: string;
+  readonly chatId?: string;
+  readonly botToken?: string;
+  readonly host?: string;
+  readonly port?: number;
+  readonly from?: string;
+  readonly to?: string;
+  readonly username?: string;
+  readonly password?: string;
 };
 
 export type DensityMode = 'comfortable' | 'compact';
@@ -58,6 +98,13 @@ export type ToastItem = {
 };
 
 type MonitorStoreValue = {
+  readonly backendMode: BackendMode;
+  readonly authState: AuthState;
+  readonly login: (
+    username: string,
+    password: string,
+  ) => Promise<{ readonly ok: boolean; readonly error?: string }>;
+  readonly logout: () => Promise<void>;
   readonly monitors: readonly ClientMonitor[];
   readonly incidents: readonly ClientIncident[];
   readonly channels: readonly NotificationChannel[];
@@ -111,14 +158,25 @@ type MonitorStoreValue = {
   readonly saveMonitor: (
     draft: MonitorFormDraft,
     existingKey?: string,
-  ) => { readonly ok: boolean; readonly error?: string };
+  ) =>
+    | { readonly ok: boolean; readonly error?: string }
+    | Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly archiveMonitor: (key: string) => void;
   readonly triggerTestNotification: (channelKey: string) => void;
+  readonly createChannel: (
+    draft: ChannelFormDraft,
+  ) => Promise<{ readonly ok: boolean; readonly error?: string }>;
+  readonly deleteChannel: (channelKey: string) => void;
 };
 
 const MonitorStoreContext = createContext<MonitorStoreValue | null>(null);
 
 export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
+  const [backendMode, setBackendMode] = useState<BackendMode>('checking');
+  const [authState, setAuthState] = useState<AuthState>({
+    authenticated: false,
+    setupRequired: false,
+  });
   const [monitors, setMonitors] =
     useState<readonly ClientMonitor[]>(INITIAL_MONITORS);
   const [incidents, setIncidents] =
@@ -159,15 +217,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [flashedKeys, setFlashedKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [toasts, setToasts] = useState<readonly ToastItem[]>(() => [
-    {
-      id: 1,
-      kind: 'error',
-      message:
-        'Billing & Ledger · Stripe Webhook Ingress (/webhooks/stripe/ingress) is not responding (HTTP 502).',
-      monitorKey: 'stripe-webhook-ingress',
-    },
-  ]);
+  const [toasts, setToasts] = useState<readonly ToastItem[]>([]);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -182,10 +232,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         message,
         ...(monitorKey !== undefined ? { monitorKey } : {}),
       };
+      // Lifecycle timers are owned by ToastViewport so hover/tab-hidden pauses work accurately.
       setToasts((prev) => [...prev.slice(-3), item]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4800);
     },
     [],
   );
@@ -209,7 +257,240 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!liveStreamEnabled || monitors.length === 0) {
+    let active = true;
+    void fetchSession().then((session) => {
+      if (!active) return;
+      if (session.mode === 'preview') {
+        setBackendMode('preview');
+        setToasts([
+          {
+            id: 1,
+            kind: 'error',
+            message:
+              'Billing & Ledger · Stripe Webhook Ingress (/webhooks/stripe/ingress) is not responding (HTTP 502).',
+            monitorKey: 'stripe-webhook-ingress',
+          },
+        ]);
+        return;
+      }
+      setBackendMode('live');
+      setDemoMode(session.demoMode);
+      setAuthState({
+        authenticated: session.authenticated,
+        setupRequired: session.setupRequired,
+        ...(session.user ? { username: session.user.username } : {}),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const hydrateWorkspace = useCallback(async () => {
+    const data = await fetchWorkspaceApi();
+    setMonitors(data.monitors);
+    setIncidents(data.incidents);
+    setChannels(data.channels);
+    setOutbox(data.outbox);
+    setTelemetry(data.telemetry);
+    setNowEpoch(data.nowEpoch);
+    setDemoMode(data.demoMode);
+  }, []);
+
+  useEffect(() => {
+    if (backendMode !== 'live' || !authState.authenticated) {
+      return;
+    }
+    let active = true;
+    void hydrateWorkspace().catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof ApiError && error.status === 401) {
+        setAuthState((prev) => ({ ...prev, authenticated: false }));
+      } else {
+        notify(
+          'error',
+          error instanceof Error
+            ? error.message
+            : 'Unable to load workspace from koru serve.',
+        );
+      }
+    });
+
+    const source = new EventSource('/api/events');
+    const upsertMonitor = (updated: ClientMonitor) => {
+      setMonitors((prev) => {
+        const exists = prev.some((m) => m.key === updated.key);
+        if (!exists) return [updated, ...prev];
+        return prev.map((m) => (m.key === updated.key ? updated : m));
+      });
+    };
+
+    source.addEventListener('check', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+        result: {
+          checkedAt: number;
+          latencyMs: number;
+          status: 'UP' | 'DEGRADED' | 'DOWN';
+        };
+        monitor?: ClientMonitor;
+      };
+      setNowEpoch(payload.result.checkedAt);
+      if (payload.monitor) {
+        upsertMonitor(payload.monitor);
+        setLastProbeTicker({
+          monitorKey: payload.monitor.key,
+          name: payload.monitor.name,
+          latencyMs: Math.round(payload.result.latencyMs * 10) / 10,
+          status: payload.result.status,
+          timestamp: Date.now(),
+        });
+      }
+      flashMonitorRow(payload.key);
+    });
+
+    source.addEventListener('stateChange', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+        monitor?: ClientMonitor;
+      };
+      if (payload.monitor) {
+        upsertMonitor(payload.monitor);
+      }
+      flashMonitorRow(payload.key);
+    });
+
+    source.addEventListener('monitorUpdated', (event) => {
+      if (!active) return;
+      const updated = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as ClientMonitor;
+      if (updated.mode === 'ARCHIVED') {
+        setMonitors((prev) => prev.filter((m) => m.key !== updated.key));
+      } else {
+        upsertMonitor(updated);
+      }
+    });
+
+    source.addEventListener('monitorDeleted', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+      };
+      setMonitors((prev) => prev.filter((m) => m.key !== payload.key));
+    });
+
+    source.addEventListener('channelUpdated', (event) => {
+      if (!active) return;
+      const updated = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as NotificationChannel;
+      setChannels((prev) => {
+        const exists = prev.some((c) => c.key === updated.key);
+        return exists
+          ? prev.map((c) => (c.key === updated.key ? updated : c))
+          : [...prev, updated];
+      });
+    });
+
+    source.addEventListener('channelDeleted', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+      };
+      setChannels((prev) => prev.filter((c) => c.key !== payload.key));
+    });
+
+    source.addEventListener('incidentOpened', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+        incidents?: readonly ClientIncident[];
+      };
+      if (payload.incidents) setIncidents(payload.incidents);
+      notify('error', `Confirmed outage on "${payload.key}".`, payload.key);
+    });
+
+    source.addEventListener('incidentResolved', (event) => {
+      if (!active) return;
+      const payload = JSON.parse((event as MessageEvent<string>).data) as {
+        key: string;
+        incidents?: readonly ClientIncident[];
+      };
+      if (payload.incidents) setIncidents(payload.incidents);
+      notify('info', `Recovered "${payload.key}".`, payload.key);
+    });
+
+    source.addEventListener('outboxUpdated', (event) => {
+      if (!active) return;
+      const entry = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as OutboxEntry;
+      setOutbox((prev) => {
+        const exists = prev.some((e) => e.id === entry.id);
+        return exists
+          ? prev.map((e) => (e.id === entry.id ? entry : e))
+          : [entry, ...prev];
+      });
+    });
+
+    source.addEventListener('telemetry', (event) => {
+      if (!active) return;
+      const next = JSON.parse(
+        (event as MessageEvent<string>).data,
+      ) as EngineTelemetry;
+      setTelemetry(next);
+      setNowEpoch(Math.floor(Date.now() / 1000));
+    });
+
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [
+    authState.authenticated,
+    backendMode,
+    flashMonitorRow,
+    hydrateWorkspace,
+    notify,
+  ]);
+
+  const login = useCallback(async (username: string, password: string) => {
+    try {
+      const res = await loginApi(username, password);
+      setAuthState({
+        authenticated: res.authenticated,
+        setupRequired: false,
+        username: res.user.username,
+      });
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Login failed.',
+      };
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await logoutApi();
+    } finally {
+      setAuthState((prev) => ({
+        authenticated: false,
+        setupRequired: prev.setupRequired,
+      }));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (
+      backendMode !== 'preview' ||
+      !liveStreamEnabled ||
+      monitors.length === 0
+    ) {
       return;
     }
     const timer = setInterval(() => {
@@ -239,10 +520,14 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     }, 4500);
 
     return () => clearInterval(timer);
-  }, [flashMonitorRow, liveStreamEnabled, monitors]);
+  }, [backendMode, flashMonitorRow, liveStreamEnabled, monitors]);
 
   const setDatasetPreset = useCallback(
     (preset: DatasetPreset) => {
+      if (backendMode === 'live') {
+        notify('info', 'Dataset presets are available only in preview mode.');
+        return;
+      }
       setDatasetPresetState(preset);
       if (preset === 'default') {
         setMonitors(INITIAL_MONITORS);
@@ -265,7 +550,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         notify('info', 'Previewing skeleton loading layout.');
       }
     },
-    [notify],
+    [backendMode, notify],
   );
 
   const toggleSelectMonitorKey = useCallback((key: string) => {
@@ -302,6 +587,25 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     (key: string) => {
       const target = monitors.find((m) => m.key === key);
       if (!target) {
+        return;
+      }
+      if (backendMode === 'live') {
+        void runMonitorCheckApi(key)
+          .then(() => {
+            flashMonitorRow(key);
+            notify(
+              'info',
+              `Queued immediate check for "${target.key}" (${target.config.type}).`,
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to trigger check.',
+            );
+          });
         return;
       }
       const nextTime = nowEpoch + 2;
@@ -376,12 +680,13 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         `Executed immediate probe for "${target.key}" (${target.config.type}).`,
       );
     },
-    [flashMonitorRow, monitors, notify, nowEpoch],
+    [backendMode, flashMonitorRow, monitors, notify, nowEpoch],
   );
 
   // Subtle periodic SSE simulation that updates a monitor in place without reordering rows.
   useEffect(() => {
     if (
+      backendMode !== 'preview' ||
       !liveStreamEnabled ||
       datasetPreset === 'empty' ||
       datasetPreset === 'loading'
@@ -439,7 +744,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       });
     }, 2800);
     return () => window.clearInterval(timer);
-  }, [datasetPreset, flashMonitorRow, liveStreamEnabled]);
+  }, [backendMode, datasetPreset, flashMonitorRow, liveStreamEnabled]);
 
   const guardMutation = useCallback(
     (target: ClientMonitor | undefined, actionName: string): boolean => {
@@ -468,9 +773,30 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       if (!target || !guardMutation(target, 'pause or resume monitor')) {
         return;
       }
+      const isResuming = target.mode === 'PAUSED';
+      if (backendMode === 'live') {
+        void setMonitorModeApi(key, isResuming ? 'ACTIVE' : 'PAUSED')
+          .then((res) => {
+            setMonitors((prev) =>
+              prev.map((m) => (m.key === key ? res.monitor : m)),
+            );
+            notify(
+              'info',
+              isResuming
+                ? `Resumed "${key}". Health reset to UNKNOWN pending confirmation.`
+                : `Paused "${key}". Scheduled checks suspended.`,
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error ? error.message : 'Unable to update mode.',
+            );
+          });
+        return;
+      }
       const nextTime = nowEpoch + 1;
       setNowEpoch(nextTime);
-      const isResuming = target.mode === 'PAUSED';
 
       setMonitors((prev) =>
         prev.map((m) => {
@@ -523,7 +849,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           : `Paused "${key}". Scheduled checks suspended.`,
       );
     },
-    [guardMutation, monitors, notify, nowEpoch],
+    [backendMode, guardMutation, monitors, notify, nowEpoch],
   );
 
   const runBatchChecks = useCallback(
@@ -565,9 +891,35 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       if (!target || !guardMutation(target, 'change maintenance mode')) {
         return;
       }
+      const exitingMaintenance = target.mode === 'MAINTENANCE';
+      if (backendMode === 'live') {
+        void setMonitorModeApi(
+          key,
+          exitingMaintenance ? 'ACTIVE' : 'MAINTENANCE',
+        )
+          .then((res) => {
+            setMonitors((prev) =>
+              prev.map((m) => (m.key === key ? res.monitor : m)),
+            );
+            notify(
+              'info',
+              exitingMaintenance
+                ? `Exited maintenance for "${key}". Health reset to UNKNOWN.`
+                : `Entered maintenance mode for "${key}".`,
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to update maintenance.',
+            );
+          });
+        return;
+      }
       const nextTime = nowEpoch + 1;
       setNowEpoch(nextTime);
-      const exitingMaintenance = target.mode === 'MAINTENANCE';
 
       setMonitors((prev) =>
         prev.map((m) => {
@@ -619,16 +971,30 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           : `Entered maintenance mode for "${key}". Open incidents closed with reason "maintenance".`,
       );
     },
-    [guardMutation, monitors, notify, nowEpoch],
+    [backendMode, guardMutation, monitors, notify, nowEpoch],
   );
 
   const togglePublishMonitor = useCallback(
     (key: string) => {
-      if (demoMode) {
-        notify(
-          'error',
-          '403 Forbidden (DEMO_MODE): Cannot modify public status page settings in demo mode.',
-        );
+      const target = monitors.find((m) => m.key === key);
+      if (!target || !guardMutation(target, 'change status page publication')) {
+        return;
+      }
+      if (backendMode === 'live') {
+        void setMonitorPublishedApi(key, !target.publishedOnStatusPage)
+          .then((res) => {
+            setMonitors((prev) =>
+              prev.map((m) => (m.key === key ? res.monitor : m)),
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to update publication setting.',
+            );
+          });
         return;
       }
       setMonitors((prev) =>
@@ -639,7 +1005,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         ),
       );
     },
-    [demoMode, notify],
+    [backendMode, guardMutation, monitors, notify],
   );
 
   const simulateOutageTransition = useCallback(
@@ -831,10 +1197,10 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   }, []);
 
   const saveMonitor = useCallback(
-    (
+    async (
       draft: MonitorFormDraft,
       existingKey?: string,
-    ): { readonly ok: boolean; readonly error?: string } => {
+    ): Promise<{ readonly ok: boolean; readonly error?: string }> => {
       if (demoMode) {
         return {
           ok: false,
@@ -863,6 +1229,55 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           ok: false,
           error: `Probe timeout (${draft.config.timeoutMs}ms) must be strictly shorter than the check interval (${draft.intervalSeconds * 1000}ms).`,
         };
+      }
+
+      if (backendMode === 'live') {
+        try {
+          const payload = {
+            key: trimmedKey,
+            name: draft.name.trim(),
+            project: draft.project.trim() || 'Default',
+            group: draft.group.trim() || 'General',
+            config: draft.config,
+            intervalSeconds: draft.intervalSeconds,
+            failureThreshold: draft.failureThreshold,
+            recoveryThreshold: draft.recoveryThreshold,
+            publishedOnStatusPage: draft.publishedOnStatusPage,
+            ...(draft.channels ? { channels: draft.channels } : {}),
+          };
+          if (existingKey) {
+            const res = await updateMonitorApi(existingKey, payload);
+            setMonitors((prev) =>
+              prev.map((m) => (m.key === existingKey ? res.monitor : m)),
+            );
+            setSelectedMonitorKey(res.monitor.key);
+            notify('info', `Updated monitor "${res.monitor.key}".`);
+          } else {
+            const res = await createMonitorApi(payload);
+            setMonitors((prev) => [res.monitor, ...prev]);
+            setSelectedMonitorKey(res.monitor.key);
+            if (res.heartbeatToken) {
+              notify(
+                'info',
+                `Created heartbeat monitor "${res.monitor.key}". One-time token: ${res.heartbeatToken}`,
+                res.monitor.key,
+              );
+            } else {
+              notify('info', `Created monitor "${res.monitor.key}".`);
+            }
+          }
+          setIsNewMonitorOpen(false);
+          setEditingMonitorKey(null);
+          return { ok: true };
+        } catch (error) {
+          return {
+            ok: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Unable to save monitor.',
+          };
+        }
       }
 
       const duplicate = monitors.find(
@@ -973,13 +1388,35 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       setEditingMonitorKey(null);
       return { ok: true };
     },
-    [datasetPreset, demoMode, monitors, notify, nowEpoch],
+    [backendMode, datasetPreset, demoMode, monitors, notify, nowEpoch],
   );
 
   const archiveMonitor = useCallback(
     (key: string) => {
       const target = monitors.find((m) => m.key === key);
       if (!target || !guardMutation(target, 'archive monitor')) {
+        return;
+      }
+      if (backendMode === 'live') {
+        void setMonitorModeApi(key, 'ARCHIVED')
+          .then(() => {
+            setMonitors((prev) => prev.filter((m) => m.key !== key));
+            if (selectedMonitorKey === key) {
+              setSelectedMonitorKey(null);
+            }
+            notify(
+              'info',
+              `Archived monitor "${key}". Historical roll-ups and incidents remain preserved.`,
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to archive monitor.',
+            );
+          });
         return;
       }
       const nextTime = nowEpoch + 1;
@@ -1000,7 +1437,14 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         `Archived monitor "${key}". Historical roll-ups and incidents remain preserved.`,
       );
     },
-    [guardMutation, monitors, notify, nowEpoch, selectedMonitorKey],
+    [
+      backendMode,
+      guardMutation,
+      monitors,
+      notify,
+      nowEpoch,
+      selectedMonitorKey,
+    ],
   );
 
   const triggerTestNotification = useCallback(
@@ -1010,6 +1454,24 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
           'error',
           '403 Forbidden (DEMO_MODE): Notification delivery is disabled in demo mode.',
         );
+        return;
+      }
+      if (backendMode === 'live') {
+        void triggerTestChannelApi(channelKey)
+          .then(() => {
+            notify(
+              'info',
+              `Dispatched signed test notification to channel "${channelKey}".`,
+            );
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to dispatch test notification.',
+            );
+          });
         return;
       }
       const nextTime = nowEpoch + 1;
@@ -1030,7 +1492,98 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         `Dispatched signed test notification to channel "${channelKey}".`,
       );
     },
-    [demoMode, notify, nowEpoch],
+    [backendMode, demoMode, notify, nowEpoch],
+  );
+
+  const createChannel = useCallback(
+    async (
+      draft: ChannelFormDraft,
+    ): Promise<{ readonly ok: boolean; readonly error?: string }> => {
+      if (demoMode) {
+        return {
+          ok: false,
+          error: '403 Forbidden: Creating channels is disabled in DEMO_MODE.',
+        };
+      }
+      if (backendMode === 'live') {
+        try {
+          const res = await createChannelApi(draft);
+          setChannels((prev) => [...prev, res.channel]);
+          notify('info', `Created notification channel "${res.channel.key}".`);
+          return { ok: true };
+        } catch (error) {
+          return {
+            ok: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Unable to create channel.',
+          };
+        }
+      }
+      const created: NotificationChannel = {
+        id: String(Date.now()),
+        key: draft.key.trim(),
+        name: draft.name.trim(),
+        type: draft.type,
+        source: 'ui',
+        enabled: true,
+        endpointOrRecipient:
+          draft.type === 'TELEGRAM'
+            ? `chat_id: ${draft.chatId ?? ''}`
+            : draft.type === 'CONSOLE'
+              ? 'stdout (JSON / pretty)'
+              : (draft.url ?? draft.host ?? ''),
+        secretEnvRefs: [],
+        lastDeliveredAt: null,
+        lastDeliveryStatus: 'IDLE',
+        outboxPending: 0,
+      };
+      setChannels((prev) => [...prev, created]);
+      notify('info', `Created preview channel "${created.key}".`);
+      return { ok: true };
+    },
+    [backendMode, demoMode, notify],
+  );
+
+  const deleteChannel = useCallback(
+    (channelKey: string) => {
+      const target = channels.find((c) => c.key === channelKey);
+      if (!target) return;
+      if (demoMode) {
+        notify(
+          'error',
+          '403 Forbidden (DEMO_MODE): Deleting channels is disabled in demo mode.',
+        );
+        return;
+      }
+      if (target.source === 'yaml') {
+        notify(
+          'warning',
+          `409 Conflict: "${channelKey}" is owned by koru.yml.`,
+        );
+        return;
+      }
+      if (backendMode === 'live') {
+        void deleteChannelApi(channelKey)
+          .then(() => {
+            setChannels((prev) => prev.filter((c) => c.key !== channelKey));
+            notify('info', `Deleted channel "${channelKey}".`);
+          })
+          .catch((error: unknown) => {
+            notify(
+              'error',
+              error instanceof Error
+                ? error.message
+                : 'Unable to delete channel.',
+            );
+          });
+        return;
+      }
+      setChannels((prev) => prev.filter((c) => c.key !== channelKey));
+      notify('info', `Deleted preview channel "${channelKey}".`);
+    },
+    [backendMode, channels, demoMode, notify],
   );
 
   const selectedMonitor = useMemo(
@@ -1045,6 +1598,10 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
 
   const value = useMemo<MonitorStoreValue>(
     () => ({
+      backendMode,
+      authState,
+      login,
+      logout,
       monitors,
       incidents,
       channels,
@@ -1094,15 +1651,21 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       saveMonitor,
       archiveMonitor,
       triggerTestNotification,
+      createChannel,
+      deleteChannel,
     }),
     [
       addMonitorKeysToSelection,
       archiveMonitor,
+      authState,
+      backendMode,
       channels,
       clearMonitorSelection,
       closeMonitorForm,
+      createChannel,
       datasetPreset,
       defaultProjectForNew,
+      deleteChannel,
       demoMode,
       densityMode,
       dismissToast,
@@ -1114,6 +1677,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isShortcutsOpen,
       lastProbeTicker,
       liveStreamEnabled,
+      login,
+      logout,
       monitors,
       notify,
       nowEpoch,

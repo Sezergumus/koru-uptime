@@ -1,0 +1,29 @@
+# Single-command self-hosted Koru stack (UI + SQLite persistence).
+# Quick start:
+#   npx koru-uptime init   # or: cp .env.example .env and fill KORU_SECRET_KEY + KORU_ADMIN_PASSWORD
+#   docker compose up -d --build
+services:
+  koru:
+    build: .
+    container_name: koru-uptime
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      KORU_SECRET_KEY: "${KORU_SECRET_KEY:-}"
+      KORU_ADMIN_PASSWORD: "${KORU_ADMIN_PASSWORD:-}"
+      KORU_API_TOKEN: "${KORU_API_TOKEN:-}"
+      KORU_TRUST_PROXY: "${KORU_TRUST_PROXY:-false}"
+      KORU_ORIGIN: "${KORU_ORIGIN:-}"
+    volumes:
+      - koru_data:/data
+      # Optional declarative YAML mode: create ./koru.yml first, then uncomment these lines:
+      # - ./koru.yml:/config/koru.yml:ro
+    # command: ["serve", "--config", "/config/koru.yml", "--data-dir", "/data", "--host", "0.0.0.0", "--port", "3000"]
+    command:
+      ["serve", "--data-dir", "/data", "--host", "0.0.0.0", "--port", "3000"]
+
+volumes:
+  koru_data:

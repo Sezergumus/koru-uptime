@@ -10,6 +10,10 @@ import {
 } from './formatters.ts';
 import { IncidentTimeline } from './incident-timeline.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from './segmented-control.tsx';
 import { StatusDot } from './status-dot.tsx';
 
 type IncidentStateFilter = 'all' | 'open' | 'resolved';
@@ -43,6 +47,20 @@ export function IncidentsPage() {
   );
 
   const openCount = incidents.filter((inc) => inc.resolvedAt === null).length;
+  const incidentFilterOptions = useMemo<
+    readonly SegmentedOption<IncidentStateFilter>[]
+  >(
+    () => [
+      { value: 'all', label: 'All', count: incidents.length },
+      { value: 'open', label: 'Open', count: openCount },
+      {
+        value: 'resolved',
+        label: 'Resolved',
+        count: incidents.length - openCount,
+      },
+    ],
+    [incidents.length, openCount],
+  );
 
   return (
     <div className="flex min-w-0 flex-1 overflow-hidden">
@@ -50,7 +68,7 @@ export function IncidentsPage() {
         {/* Page Header */}
         <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
           <div>
-            <h1 className="text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+            <h1 className="heading-display text-[18px] font-semibold text-[#EDEDEF]">
               Incidents
             </h1>
             <p className="mt-0.5 text-[13px] text-[#8A8F98]">
@@ -64,37 +82,15 @@ export function IncidentsPage() {
 
         {/* Simple Filter Bar */}
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All', count: incidents.length },
-                { id: 'open', label: 'Open', count: openCount },
-                {
-                  id: 'resolved',
-                  label: 'Resolved',
-                  count: incidents.length - openCount,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStateFilter(tab.id)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${
-                  stateFilter === tab.id
-                    ? 'bg-[#141518] text-[#EDEDEF]'
-                    : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono-tabular text-[12px] text-[#62666D]">
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<IncidentStateFilter>
+            ariaLabel="Incident filter"
+            size="sm"
+            value={stateFilter}
+            options={incidentFilterOptions}
+            onChange={setStateFilter}
+          />
 
-          <div className="flex items-center gap-8 text-[12px] text-[#62666D]">
+          <div className="flex items-center gap-8 text-[12px] text-[#7A8089]">
             <span className="w-[80px] text-right">Duration</span>
             <span className="w-[84px] text-right">Started</span>
           </div>
@@ -187,7 +183,7 @@ export function IncidentsPage() {
                       setSelectedIncidentId(isSelected ? null : inc.id);
                     }
                   }}
-                  className={`flex h-[48px] cursor-pointer items-center justify-between border-b border-white/[0.06] px-6 transition-colors select-none ${
+                  className={`flex h-[48px] cursor-pointer items-center justify-between border-b border-white/[0.06] px-6 transition-colors duration-150 select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30 ${
                     isSelected
                       ? 'bg-[#141518] text-[#EDEDEF]'
                       : 'hover:bg-[#141518]/65'
@@ -223,7 +219,7 @@ export function IncidentsPage() {
 
       {/* Incident Drawer */}
       {selectedIncident !== null ? (
-        <aside className="flex h-full w-[440px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012]">
+        <aside className="surface-drawer-right flex h-full w-[440px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012]">
           <div className="border-b border-white/[0.06] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[13px] font-medium text-[#8A8F98]">
@@ -240,14 +236,15 @@ export function IncidentsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedIncidentId(null)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+                aria-label="Close incident inspector"
+                className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <h2 className="text-[16px] font-semibold text-[#EDEDEF]">
+              <h2 className="heading-display text-[16px] font-semibold text-[#EDEDEF]">
                 {selectedIncident.monitorName}
               </h2>
               <p className="mt-1 text-[13px] text-[#8A8F98]">
@@ -262,7 +259,7 @@ export function IncidentsPage() {
                   setSelectedMonitorKey(selectedIncident.monitorKey);
                   navigate('/monitors');
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[13px] font-medium text-[#EDEDEF] hover:border-white/[0.18]"
+                className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[13px] font-medium text-[#EDEDEF] hover:border-white/[0.18] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
               >
                 <span>Open monitor</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -270,7 +267,7 @@ export function IncidentsPage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 space-y-6">
+          <div className="scroll-edge-bottom flex-1 overflow-y-auto p-5 space-y-6">
             <div className="grid grid-cols-2 gap-4 border-b border-white/[0.06] pb-5 text-[13px]">
               <div>
                 <div className="text-[12px] text-[#8A8F98]">Confirmed at</div>

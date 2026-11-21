@@ -1,14 +1,12 @@
 # Koru project status
 
-Last updated: 2026-11-10.
+Last updated: 2026-11-17.
 
 ## Saved checkpoint
 
-- Completed through Phase 1, step 6 (probes, `koru check`, SQLite storage/ownership, scheduler/state-machine/write-buffer engine, roll-ups/retention, strict YAML validation, `koru validate`, atomic idempotent YAML sync, and `koru run`), plus the mock-driven web UI in `src/client/`.
-- Latest verification is recorded below; the implementation now includes 178 source tests, 8 compiled tests, and a production Vite client build (`dist/client/`).
-- Next backend implementation starts at Phase 2: the durable notification outbox, encrypted secret storage, notification delivery, heartbeats, and the authenticated HTTP server (`koru serve`) to connect the UI to live storage.
-- On a request to continue, read `AGENTS.md` and this file, inspect the current working tree, and resume the next milestone below.
-- The repository has commits (one per meaningful piece, Conventional Commits). Nothing has been pushed or published.
+- Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `BUSL-1.1` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
+- Latest verification is recorded below: 197 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
+- All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
 
 ## Working agreement
 
@@ -74,53 +72,84 @@ Last updated: 2026-11-10.
     - Dedicated `/compare` route (`compare-page.tsx`) with two clean side-by-side endpoint cards, hover-scrubbed overlaid 24-hour response curve, and aligned metric diff matrix (deselects sidebar `Monitors` tab so clicking `Monitors` returns directly to the list).
     - High-density grid tile view (`monitor-card.tsx`) with view mode switcher (`List` vs `Grid`).
     - Multi-criteria monitor sorting (`Latency High→Low`, `Uptime Lowest`, `Issues first`, `Name A→Z`) and docked split inspector (`monitors-page.tsx`).
+    - Brand identity and live favicon integration: added the geometric Koru spiral mark (`src/client/brand.ts`, `src/client/koru-logo.tsx`) and tagline (`Quiet until something breaks.`) across the sidebar (`app-shell.tsx`), public `/status` header/footer (`public-status-page.tsx`), HTML title/OpenGraph metadata and static fallback (`index.html`, `src/client/public/favicon.svg`, `src/client/public/og-banner.png`), live health-synced browser tab favicon (`useDynamicFavicon`), theme-aware README lockup/hero banners (`docs/assets/koru-logo-dark.svg`, `docs/assets/koru-logo-light.svg`, `docs/assets/koru-banner-dark.svg`, `docs/assets/koru-banner-light.svg`), 1280×640 OpenGraph social preview (`docs/assets/koru-og-banner.png`), restructured `README.md`, and unit checks in `test/clientModel.test.ts`.
+    - Interaction, motion, and craft pass (`src/client/`): aligned `styles.css` with custom easing curves (`--ease-out`, `--ease-drawer`), `13px` base scale, `:active` tactile press feedback, GPU-composited transitions (`@starting-style` drawer/popover/toast entrances, `scaleX` budget bar, compositor-only radar pulse), comprehensive `prefers-reduced-motion` / `prefers-reduced-transparency` / `prefers-contrast` support, touch-safe `.hover-reveal` controls, shared sliding `SegmentedControl` (`segmented-control.tsx`), capture-phase `Esc` + arrow-key navigation in `CustomSelect` and `ContextMenuOverlay`, pause-on-hover/hidden and swipe-to-dismiss gestures in `ToastViewport`, seamless `MicroUptimeBar` scrubbing with viewport-flipping tooltips, continuous 1:1 pointer scrubbing on `LatencySparkline` and `/compare`, sticky translucent group headers and workspace-centered `BatchActionsBar`, keyboard focus rings (`focus-visible`) and `scrollIntoView` row tracking, stale state reset on monitor switches, AA tertiary contrast (`#7A8089`), and strict health-only semantic color discipline across `ProtocolBadge`, checkboxes, `/compare` series, and status tickers.
+- Completed Phase 2 (documented in `docs/server.md` and `docs/configuration.md`):
+  - Added `src/core/crypto.ts` (AES-256-GCM `v1:` envelopes with random 96-bit nonces and AAD, per-user salted `scrypt` password hashing, `timingSafeEqual` token checks, SHA-256 token hashing, and `${NAME}` environment template helpers).
+  - Added immutable Migration 3 (`src/core/migrations/003Phase2.ts`) rebuilding `monitors` and `checks` with FK integrity checks for `HEARTBEAT`, project/group/status-page metadata, and creating `secrets`, `channels`, `notification_outbox`, `heartbeat_tokens`, `users`, and `sessions` as STRICT tables.
+  - Extended `KoruDatabase.commitTransition()` to atomically enqueue `notification_outbox` rows (`incident:<id>:<opened|resolved>:<channel>`) in the same transaction as the triggering check, state transition, and incident lifecycle change.
+  - Lifted Phase 1 YAML limitations in `src/core/config.ts` and `src/core/configSync.ts`: added `channels` (`CONSOLE`, `WEBHOOK`, `SMTP`), `${ENV}` interpolation in URL/header/credential fields, `HEARTBEAT` monitors in `serve` mode, `project`/`group`/`published` metadata, and absent-channel validation while preserving `${ENV}` references and rejecting literal secrets.
+  - Added `src/core/notifier.ts` (`NotificationDispatcher` with HMAC-SHA256 signed webhooks, lazy-loaded `nodemailer` SMTP, console delivery, exponential retry backoff up to 10 attempts, sanitized errors, and `DEMO_MODE` suppression).
+  - Extended `src/core/scheduler.ts` and `src/core/engine.ts` with single-timer `HEARTBEAT` deadline/grace tracking (`HEARTBEAT_MISSED` / `HEARTBEAT_FAILED_SIGNAL`), in-memory decrypted runtime monitor resolution, immediate check triggers, and dynamic single-monitor reloads without resetting unrelated monitors.
+  - Added `src/server/` (`rateLimit.ts`, `auth.ts`, `viewModels.ts`, `app.ts`) and CLI commands `koru setup`, `koru serve [--headless]`, and `koru status` (SQLite/Express-free API client). Enforced `HttpOnly; SameSite=Strict` cookies, `Secure` over HTTPS, same-`Origin` browser mutation checks, `409 Conflict` YAML guards, `403 DEMO_MODE` guards, redacted heartbeat access logs, and strict public `/status` sanitization.
+- Completed Phase 3 (live web UI integration in `src/client/`):
+  - Added `src/client/api.ts` and `src/client/login-page.tsx`, and updated `monitor-store.tsx`, `monitor-form-drawer.tsx`, `public-status-page.tsx`, `app.tsx`, and `app-shell.tsx` to hydrate from `/api/workspace` + live `/api/events` SSE and `/api/public/status` + `/api/public/events` SSE when served by `koru serve`, while preserving standalone mock-dataset preview mode for `pnpm dev:client`.
+- Completed Phase 4 (measurements and release readiness):
+  - Added `scripts/benchmark.ts` and documented isolated 200-monitor resource measurements (`90.0 MB` initial / `92.4 MB` active RSS headless; `90.2 MB` initial / `92.9 MB` active RSS with SPA on Node `v24.9.0` Windows) and the `better-sqlite3` vs `node:sqlite` reassessment in `docs/performance.md`.
+  - Added `Dockerfile`, `.dockerignore`, `koru.example.yml`, and updated `LICENSE` to Business Source License 1.1 (`BUSL-1.1`, reserving commercial distribution and hosted/SaaS offerings to the owner).
+
+- Completed Extensions (documented in `docs/storage.md`, `docs/configuration.md`, and `docs/server.md`):
+  - Added immutable Migration 4 (`src/core/migrations/004Extensions.ts`) enabling `TELEGRAM`, `SLACK`, and `DISCORD` channels in SQLite, plus `NotificationDispatcher` delivery, YAML `${ENV}` parsing, UI channel CRUD (`POST/PATCH/DELETE /api/channels`), `SettingsPage` channel management, and `MonitorFormDrawer` channel selection.
+  - Added `deleteMonitorHistory(key)`, `rotateSecretKey(oldKey, newKey)`, `backupDatabase(destPath)`, `unlockEngineDirectory`, and `src/cli/adminOps.ts` implementing `koru backup`, `koru unlock`, `koru rotate-key`, `koru purge-history`, and `DELETE /api/monitors/:key/history`.
+  - Added `SSL` `ca_file` loading relative to `koru.yml` in `src/cli/configFile.ts`, direct TLS termination (`--tls-cert`, `--tls-key`) in `koru serve`, `--quiet` / `--log-level` filtering in `koru run`, and updated `resolveConfigSecrets` so `KORU_SECRET_KEY` remains available to UI channel/monitor management even when `koru.yml` contains no `${ENV}` secrets.
+  - Added offline integration tests in `test/extensions.test.ts` covering Migration 4, encrypted Telegram/Slack/Discord dispatch, operational CLIs, UI channel CRUD, history deletion, direct TLS `/healthz` + auth, `ca_file`, and `--quiet`.
+- Completed Onboarding & Packaging Improvements:
+  - Renamed package to `koru-uptime` (`package.json`, keeping `"private": true` until explicit publish) and updated `LICENSE` Licensor to `Sezer Gümüş`.
+  - Added `src/cli/envFile.ts` for automatic `.env` and `--env-file` loading across `init`, `serve`, `run`, `setup`, `status`, and `rotate-key` while preserving shell-variable precedence and leaving `check`/`validate` untouched.
+  - Added `src/cli/init.ts` (`koru init`) to scaffold `.env` (`KORU_SECRET_KEY`), starter `koru.yml`, and local `admin` credentials in one step without overwriting existing configurations.
+  - Added zero-config `koru serve` (auto-loading `./koru.yml` when present or running pure UI/SQLite mode cleanly when absent), `koru setup --if-missing`, `.env.example`, `scripts/docker-entrypoint.sh`, and single-command `docker-compose.yml`.
+  - Cleaned accidental paste in `koru_architecture_and_project_documentation.md` line 135 and added offline tests in `test/onboarding.test.ts`.
+
+- Added the Koru English marketing/landing website (`website/`) and GitHub Pages deployment workflow (`.github/workflows/pages.yml`):
+  - Built with the existing Vite + React + Tailwind CSS stack (`vite.site.config.ts`, `tsconfig.site.json`, `pnpm build:site` -> `dist/site/` with `base: './'`, zero new dependencies).
+  - Hero section adapted from the reference layout to Koru's obsidian (`#08090A`) and emerald/indigo (`#10B981` / `#6366F1`) theme, featuring an interactive isometric 3D architecture diagram (`website/components/hero-isometric.tsx`), interactive 4-tab product showcase (`website/components/product-showcase.tsx`), architecture bento grid, verified benchmark metrics from `docs/performance.md`, and interactive Quick Start (`website/components/quick-start.tsx`).
+  - Added `.github/workflows/pages.yml` to build `dist/site` and deploy via `actions/deploy-pages@v4`.
+- Replaced the website hero with a centered probe-globe hero (2026-11-17, zero new dependencies):
+  - `website/components/probe-globe.tsx` draws a rotating dotted globe on one 2D canvas (emerald atmosphere rim, star field, continents from `website/components/land-mask.ts`, a 1-degree bitmask rasterized once from public-domain Natural Earth 1:110m land polygons). It simulates probes leaving a single Koru node (`FRA`) for 14 example endpoints as great-circle arcs with status-coloured response trails, arrival ripples, and latency labels. The loop pauses off-screen and renders one static frame under `prefers-reduced-motion`.
+  - `website/components/hero-globe.tsx` holds the headline (Inter + Instrument Serif italic), CTAs, and a glass "Live probe stream" panel fed by the same simulation (labelled `simulated`, nearest-rank p95 over the recent window). The capability strip moved under the panel.
+  - At this checkpoint, `website/components/hero-isometric.tsx` was no longer imported; it was removed in the content redesign below.
+
+- Completed the website content redesign (2026-11-17, zero new dependencies):
+  - Updated desktop and mobile navigation to Overview, How it works, Product, Benchmarks, and Quick start, preserving the header CTA. Updated the hero's product anchor as well.
+  - Added the five-step check lifecycle (probe, default three-failure confirmation, incident, transactional outbox, Slack/webhook delivery), horizontal on desktop and vertical on mobile. Reduced architecture to three plain text cards covering process/storage, uptime/p95, and security.
+  - Replaced the hand-built product mockup with real 1440 x 900 captures from `pnpm.cmd dev:client` using its standalone mock dataset. `website/public/product-monitors.webp`, `product-inspector.webp`, and `product-public-status.webp` are 81,634 / 93,670 / 62,644 bytes respectively. The three-view segmented control supports arrow, Home, and End keys and uses a single bordered window.
+  - Inlined the measurements, environment, startup/WAL data, SQLite driver comparison, and recorded decision from `docs/performance.md`. The three RSS bars show 90.0 / 92.4 / 92.9 MB against the 100 MB target; performance links now stay on the page. The benchmark was not rerun for this presentation change.
+  - Kept npx, Docker, and Source quick-start modes with copyable commands and explicitly labelled illustrative terminal output. npx is marked as available after npm release because the package remains private. Added a plain closing sentence with two CTAs above the footer.
+  - Removed `hero-isometric.tsx`, the old showcase implementation, and their unused decorative CSS. Core, server, client, dependencies, and publishing configuration were not changed by this task.
+
+- Completed the approved website copy and layout refinements (2026-11-17, zero new dependencies):
+  - Moved Product immediately after How it works and before Architecture. Shortened hero, architecture cards, product introduction, and closing CTA copy; retained the hero headline and lifecycle text.
+  - Added an `Example data` label and click/tap enlargement for each real product screenshot. The native modal dialog supports Escape/Close, focus return, background scroll locking, and keyboard/touch scrolling at the original image size. Inspector enlargement starts at the right-hand details panel on narrow screens.
+  - Kept the three RSS bars, a short environment summary, and both startup times visible. Moved the full environment/method, startup/WAL table, driver comparison, and recorded decision into a closed-by-default `Measurement details` disclosure on the same page. Recorded measurement values were preserved; benchmarks were not rerun.
+  - Made Source the default installation method, kept a fixed `Run Koru locally.` heading, labelled npx `After npm release`, and shortened the illustrative terminal output. Reserved content space keeps method switches stable (less than 1 px measured height variation across modes at each checked viewport). Reduced mobile card padding for readability.
+  - Work remains local to `website/` and this status record; GitHub destination availability and release review remain pending below.
 
 ## Verification evidence
 
-Verified locally on Windows with Node 24.9.0 and pnpm 12.6.0 against the current working tree (including the refined mock web UI in `src/client/`):
+Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the current working tree:
 
-- `pnpm lint`: passed (102 files).
-- `pnpm typecheck`: passed (`tsc --noEmit` and `tsc -p tsconfig.client.json --noEmit`).
-- `pnpm test`: 178 passed, none failed or skipped.
-- `pnpm build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`).
-- `pnpm test:dist`: 8 passed, none failed or skipped.
+- `pnpm.cmd lint`: passed (151 files checked, 0 errors, 15 existing warnings outside the website; rerun 2026-11-17 after the copy/layout refinements).
+- `pnpm.cmd typecheck`: passed (`tsc --noEmit`, `tsc -p tsconfig.client.json --noEmit`, and `tsc -p tsconfig.site.json --noEmit`).
+- `pnpm.cmd test`: 197 passed, none failed or skipped (rerun 2026-11-17; `test/phase2Core.test.ts`, `test/server.test.ts`, `test/extensions.test.ts`, and `test/onboarding.test.ts` included, plus core-isolation verification).
+- `pnpm.cmd build:site`: passed (`vite build --config vite.site.config.ts` -> `dist/site/`; rerun 2026-11-17 after the copy/layout refinements).
+- Production site browser QA after the copy/layout refinements: passed in headless Chrome with reduced motion at 1440, 768, 390, and 320 px, served under `/koru-uptime/`. Verified section order, all internal anchor targets, keyboard disclosure toggling, all three screenshot assets and enlargement dialogs, keyboard image scrolling, Escape/Close, focus return and scroll restoration, keyboard screenshot selection, Source default, stable heading, and all three command-copy modes. No page/console errors or horizontal page overflow. Desktop/mobile product, quick-start, benchmark, and enlarged-image captures were visually inspected. Historical checks before these refinements covered horizontal/vertical lifecycle layout and the hero at 1440/390 px.
+- `pnpm.cmd build`: passed (`tsc -p tsconfig.build.json` and `vite build` to `dist/client/`; rerun 2026-11-17).
+- `pnpm.cmd test:dist`: 9 passed, none failed or skipped (rerun 2026-11-17, including compiled `dist/cli/serve.js` serving `dist/client/index.html` and authenticated `/api/monitors`).
+- `node scripts/benchmark.ts`: ran against compiled `dist/cli/index.js` with 200 loopback HTTP monitors (`92.4 MB` active RSS headless, `92.9 MB` active RSS full; `docs/performance.md`, recorded prior to the extension and onboarding additions and re-verified for compilation/regression via `pnpm.cmd test` + `pnpm.cmd test:dist`).
 
-Historical, not rerun on their own: step 6 recorded 173 source and 8 compiled tests; step 5 recorded 135 and 6; step 4 recorded 103 and 4. During step 6 an intermediate run caught a regression (a static `run` import made `check` and `validate` load SQLite); it was fixed by lazy loading, and the later full run above passed. Signal delivery is exercised through injected signal sources; real SIGINT/SIGTERM delivery to a child process was not tested because Windows does not deliver those signals to child processes reliably. The remote CI matrix has not run. No resource/throughput benchmark was performed, and no result establishes compatibility with an untested runtime or operating system.
+Historical, not rerun on their own: earlier Phase 1 checkpoints recorded 179/8, 178/8, 173/8, 135/6, and 103/4 tests. The remote GitHub Actions matrix has not run.
 
-## Next milestone: Phase 2 notification delivery
+## Next milestone: Owner release review & deployment
 
-Start with the durable notification outbox, per the Phase 2 row of the roadmap in `koru_architecture_and_project_documentation.md`:
-
-1. Add a numbered migration for `notification_outbox` (unique transition/channel delivery key, attempts, retry time, delivery state) and extend the existing transition transaction so the outbox entry commits atomically with the check, state, and incident. Do not edit migrations 1 or 2.
-2. Add encrypted secret storage (`KORU_SECRET_KEY`, AES-256-GCM), then lift the step 6 limitation: allow `${ENV}` references and HTTP header secrets in `koru.yml`, with references preserved and resolved values kept out of logs and output.
-3. Define channels in YAML (validation must reject references to absent channels and channels unsupported in the selected mode), then implement webhook and SMTP delivery with retry/idempotency, redaction, and a console notifier.
-4. Heartbeats and the authenticated headless HTTP server follow in the same phase; keep each as its own reviewed step.
-
-Confirm scope with the owner before starting, because the roadmap leaves the ordering inside Phase 2 open.
-
-## Subsequent milestones
-
-1. Phase 2 remainder: heartbeats and authenticated headless HTTP serving.
-2. Phase 3: web UI and status streaming.
+- Resolve header/footer GitHub destination availability: links still use `github.com/Sezergumus/koru-uptime` pending the owner's decision; no push or remote availability claim was made during the redesign.
+- Review `LICENSE` (`BUSL-1.1`) and confirm whether to keep `BUSL-1.1` or adopt `Elastic-2.0` / `AGPL-3.0` dual-licensing before publishing.
+- Review and commit local changes (`git status`), confirm git author email, and push/tag a release when ready.
 
 ## Current limits and local notes
 
-- `koru validate` and `koru run` are the only configuration-driven CLI commands. There is no notification delivery, heartbeat receiver, or HTTP management server (`koru serve`) yet; the web UI in `src/client/` currently operates against deterministic in-memory mock datasets (`pnpm dev:client`).
-- The engine uses a static configuration snapshot. `koru run` re-syncs the file on every start; live reload is not implemented, so restart it to apply configuration changes. Name-only changes do not invalidate that snapshot.
-- Engine failure stops work and attempts final cleanup; a failed shutdown rejects even if some already committed writes were preserved. The pending buffer is not durable and is not automatically resumed.
-- In-memory streaks restart from zero. Stored counters describe the last confirmed transition; ordinary samples update saved check/freshness metadata. Effective UTC timestamps are clamped during backwards clock corrections, while scheduling/durations use monotonic time.
-- `check`, `validate`, `run`, help, and version are implemented. Planned commands (`serve`, `status`) fail clearly.
-- `better-sqlite3` and `yaml` are the direct runtime dependencies. Source installation built the native SQLite module successfully with the local Python/Visual C++ toolchain.
-- Schema 2 includes roll-up/progress/coverage/work tables. The notification outbox remains deferred; no notification delivery is enabled.
-- Histogram quantization has at most 1 ms error only when the selected merged percentile is within 0–300,000 ms. Overflow estimates use the maximum overflow latency as an upper bound and carry no such error guarantee; exact hourly p95 remains exact.
-- Maintenance limits input rows/stages and physical pages, not wall-clock I/O latency. A day merges at most 24 hours, independently of maxRows. Histogram JSON work depends on occupied bins. Throughput/catch-up capacity has not been benchmarked.
-- PASSIVE checkpoint is attempted only for active WAL logs of at most 1,024 frames; larger logs report deferred maintenance rather than block the probe loop with unbudgeted checkpoint work. Persistent deferral requires stopping the engine/other readers for an offline checkpoint; never remove live WAL files. Final connection close can checkpoint outside the active scheduler.
-- Programmatic callers must submit results before maintenance seals their timestamps and call resetForRestart before resuming monitoring after reopen. The engine enforces the horizon against its own buffered/in-flight results. Pending aggregation extends retention instead of dropping sources.
-- `koru.yml` rejects `${ENV}` references, `headers`, private CA files, and credential-looking URL query values until encrypted secret storage exists. This deliberately narrows the spec's secret-reference wording and is documented in the spec and `docs/configuration.md`.
-- A graceful signal stop of `koru run` exits 0 (not 130/143) so service managers treat it as success; the 130/143 codes remain specific to cancelled one-shot checks.
-- `koru run` prints every check as an event, which is verbose with many short-interval monitors; level filtering is not implemented.
-- Retention is applied only while `koru run` is running; it is not persisted in the database.
-- The package is private and UNLICENSED pending the owner's license decision.
-- Commits are local only; no remote push, publication, or deployment has been performed. The configured git email differs from the owner's account email; confirm it before any push.
-- In the current Windows session, the sandbox process launcher repeatedly failed with `setup refresh had errors` in earlier work. Follow the active tool permission policy if the issue recurs.
-- Git's trusted-directory configuration was scoped to this repository after initialization under the sandbox account caused an ownership warning. Do not broaden trust or change machine-wide permissions as a routine setup step.
+- `init`, `check`, `validate`, `run`, `setup` (`--if-missing`), `serve` (optional `--config` zero-config / `--headless` / SPA / `--tls-cert` + `--tls-key`), `status`, `backup`, `unlock`, `rotate-key`, `purge-history`, `--help`, and `--version` are all implemented.
+- Runtime dependencies are `better-sqlite3`, `yaml`, `express`, and `nodemailer` (lazy-loaded on SMTP delivery); `package.json` keeps `"private": true` to prevent accidental npm publishing.
+- `koru.yml` reloads remain explicit (restart `koru run` or `koru serve` to re-sync YAML changes); UI-owned monitors can be created, edited, paused, maintained, and published live via `koru serve`.
+- Retention from `koru.yml` is applied while `koru run` or `koru serve` is active; it is not persisted in the database.
+- Commits and edits are local only; no remote push, Docker image publish, or npm release has been performed.
+- On Windows, `pnpm.cmd` was used in PowerShell; real `SIGINT`/`SIGTERM` child-process delivery behavior in tests uses injected signal emitters / `child.kill('SIGTERM')`, and Linux CI (`ubuntu-latest`) has not yet run remotely.

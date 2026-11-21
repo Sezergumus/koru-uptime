@@ -1,13 +1,8 @@
 // Renders semantic health status dots and quiet status labels.
 import type { MonitorHealth, MonitorMode } from '../shared/storageTypes.ts';
+import type { VisualState } from './brand.ts';
 
-export type VisualState =
-  | 'UP'
-  | 'DEGRADED'
-  | 'DOWN'
-  | 'MAINTENANCE'
-  | 'PAUSED'
-  | 'UNKNOWN';
+export type { VisualState };
 
 export function resolveVisualState(
   health: MonitorHealth,

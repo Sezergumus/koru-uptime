@@ -77,7 +77,7 @@ export function IncidentTimeline(props: {
           ) : null}
         </div>
 
-        <span className="text-[11px] text-[#62666D]">
+        <span className="text-[11px] text-[#7A8089]">
           Click any bar to inspect root cause
         </span>
       </div>
@@ -93,7 +93,7 @@ export function IncidentTimeline(props: {
               className="absolute top-0 bottom-0 -translate-x-1/2 flex flex-col items-center"
             >
               <div className="h-full w-px border-l border-dashed border-white/[0.05]" />
-              <span className="mt-1 text-[9.5px] font-mono-tabular text-[#62666D]">
+              <span className="text-micro mt-1 text-[10px] font-mono-tabular text-[#7A8089]">
                 {tick.label}
               </span>
             </div>
@@ -125,9 +125,11 @@ export function IncidentTimeline(props: {
               <button
                 type="button"
                 key={inc.id}
-                className="group relative block h-4 w-full cursor-pointer text-left focus:outline-none"
+                className="group relative block h-4 w-full cursor-pointer rounded-[3px] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                 onMouseEnter={() => setHoveredId(inc.id)}
                 onMouseLeave={() => setHoveredId(null)}
+                onFocus={() => setHoveredId(inc.id)}
+                onBlur={() => setHoveredId(null)}
                 onClick={() => onSelectIncident(inc.id)}
                 aria-label={`Inspect incident #${inc.id} on ${inc.monitorName}`}
               >
@@ -136,9 +138,9 @@ export function IncidentTimeline(props: {
                     left: `${leftPct}%`,
                     width: `${durationPct}%`,
                   }}
-                  className={`absolute top-0 bottom-0 rounded-[3px] transition-all ${
+                  className={`absolute top-0 bottom-0 rounded-[3px] transition-[background-color,opacity] duration-150 ${
                     isOpen
-                      ? 'bg-rose-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
+                      ? 'bg-[#EF4444]'
                       : isSelected || isHovered
                         ? 'bg-white/40'
                         : 'bg-white/15 hover:bg-white/25'
@@ -151,7 +153,7 @@ export function IncidentTimeline(props: {
                     style={{
                       left: `${Math.min(75, Math.max(5, leftPct))}%`,
                     }}
-                    className="pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 whitespace-nowrap rounded-[5px] border border-white/[0.12] bg-[#141518]/95 px-2.5 py-1 text-[11px] shadow-xl backdrop-blur-md"
+                    className="surface-popover surface-elevated-glass pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 whitespace-nowrap rounded-[5px] border border-white/[0.12] px-2.5 py-1 text-[11px]"
                   >
                     <div className="font-medium text-[#EDEDEF]">
                       #{inc.id} · {inc.monitorName}

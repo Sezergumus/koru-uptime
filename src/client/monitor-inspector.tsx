@@ -29,12 +29,30 @@ import {
 import { LatencyPercentileBar } from './latency-percentile-bar.tsx';
 import { LatencySparkline } from './latency-sparkline.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from './segmented-control.tsx';
 import { resolveVisualState, StatusBadge, StatusDot } from './status-dot.tsx';
 import { TerminalProbeConsole } from './terminal-probe-console.tsx';
 import type { ClientMonitor } from './types.ts';
 import { DetailedUptimeBar } from './uptime-bar.tsx';
 
 export type InspectorSection = 'overview' | 'terminal' | 'config';
+
+const INSPECTOR_TABS: readonly SegmentedOption<InspectorSection>[] = [
+  { value: 'overview', label: 'Overview' },
+  {
+    value: 'terminal',
+    label: (
+      <>
+        <Terminal className="h-3.5 w-3.5" />
+        <span>CLI Simulator</span>
+      </>
+    ),
+  },
+  { value: 'config', label: 'YAML & Config' },
+];
 
 export function MonitorInspector(props: {
   readonly monitor: ClientMonitor;
@@ -58,9 +76,13 @@ export function MonitorInspector(props: {
     useState<InspectorSection>('overview');
   const section = props.activeSection ?? localSection;
   const setSection = props.onSectionChange ?? setLocalSection;
-  const [confirmingArchive, setConfirmingArchive] = useState(false);
+  const [confirmingArchiveKey, setConfirmingArchiveKey] = useState<
+    string | null
+  >(null);
 
   const { monitor } = props;
+  const confirmingArchive = confirmingArchiveKey === monitor.key;
+
   const visualState = resolveVisualState(monitor.health, monitor.mode);
   const ninetyDayUptime = computeTimeWeightedUptimePct(monitor.dailyRollups);
   const yamlSnippet = toKoruYamlSnippet(monitor);
@@ -83,7 +105,7 @@ export function MonitorInspector(props: {
   return (
     <aside
       aria-label="Monitor inspector"
-      className="flex h-full w-[450px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012] text-[#EDEDEF]"
+      className="surface-drawer-right flex h-full w-[450px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012] text-[#EDEDEF]"
     >
       {/* Header */}
       <div className="border-b border-white/[0.06] px-5 pt-4 pb-4 space-y-3.5">
@@ -91,7 +113,7 @@ export function MonitorInspector(props: {
           <div className="flex items-center gap-2">
             <StatusBadge state={visualState} />
             <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.06] bg-white/[0.03] px-2 py-0.5 text-[11.5px] text-[#8A8F98]">
-              <FolderGit2 className="h-3 w-3 text-[#62666D]" />
+              <FolderGit2 className="h-3 w-3 text-[#7A8089]" />
               <span>{monitor.project}</span>
             </span>
           </div>
@@ -106,7 +128,8 @@ export function MonitorInspector(props: {
                 }
               }}
               title="Previous monitor (K / ↑)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-white/[0.06] bg-white/[0.02] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] disabled:opacity-35"
+              aria-label="Previous monitor"
+              className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-white/[0.06] bg-white/[0.02] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] disabled:opacity-35 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <ChevronUp className="h-3.5 w-3.5" />
             </button>
@@ -119,7 +142,8 @@ export function MonitorInspector(props: {
                 }
               }}
               title="Next monitor (J / ↓)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-white/[0.06] bg-white/[0.02] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] disabled:opacity-35"
+              aria-label="Next monitor"
+              className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-white/[0.06] bg-white/[0.02] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] disabled:opacity-35 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
@@ -127,7 +151,8 @@ export function MonitorInspector(props: {
               type="button"
               onClick={props.onClose}
               title="Close inspector (Esc)"
-              className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+              aria-label="Close inspector"
+              className="pressable ml-1 inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <X className="h-4 w-4" />
             </button>
@@ -135,7 +160,7 @@ export function MonitorInspector(props: {
         </div>
 
         <div>
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#EDEDEF]">
+          <h2 className="heading-display text-[17px] font-semibold text-[#EDEDEF]">
             {monitor.name}
           </h2>
           <p className="mt-1 truncate font-mono-tabular text-[12.5px] text-[#8A8F98]">
@@ -148,7 +173,7 @@ export function MonitorInspector(props: {
           <button
             type="button"
             onClick={() => runCheckNow(monitor.key)}
-            className="btn-tactile inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[12.5px] font-medium text-[#EDEDEF] transition-colors hover:border-white/[0.18]"
+            className="btn-tactile inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[12.5px] font-medium text-[#EDEDEF] hover:border-white/[0.18] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <Play className="h-3.5 w-3.5" />
             <span>Run check</span>
@@ -157,7 +182,7 @@ export function MonitorInspector(props: {
           <button
             type="button"
             onClick={() => togglePauseMonitor(monitor.key)}
-            className="inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] bg-white/[0.02] px-3 text-[12.5px] font-medium text-[#8A8F98] transition-colors hover:bg-[#141518] hover:text-[#EDEDEF]"
+            className="pressable inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] bg-white/[0.02] px-3 text-[12.5px] font-medium text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             {monitor.mode === 'PAUSED' ? (
               <RotateCcw className="h-3.5 w-3.5" />
@@ -171,59 +196,31 @@ export function MonitorInspector(props: {
             <button
               type="button"
               onClick={() => openEditMonitorForm(monitor.key)}
-              className="inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] bg-white/[0.02] px-3 text-[12.5px] font-medium text-[#8A8F98] transition-colors hover:bg-[#141518] hover:text-[#EDEDEF]"
+              className="pressable inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] bg-white/[0.02] px-3 text-[12.5px] font-medium text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>Edit</span>
             </button>
           ) : (
-            <span className="ml-auto font-mono-tabular text-[11.5px] text-[#62666D]">
+            <span className="ml-auto font-mono-tabular text-[11.5px] text-[#7A8089]">
               koru.yml
             </span>
           )}
         </div>
 
         {/* 3-Way Segmented Control */}
-        <div className="grid grid-cols-3 rounded-[5px] border border-white/[0.06] bg-[#08090A] p-0.5">
-          <button
-            type="button"
-            onClick={() => setSection('overview')}
-            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
-              section === 'overview'
-                ? 'bg-[#141518] text-[#EDEDEF]'
-                : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-            }`}
-          >
-            Overview
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection('terminal')}
-            className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-[4px] text-[12px] font-medium transition-colors ${
-              section === 'terminal'
-                ? 'bg-[#141518] text-emerald-400'
-                : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-            }`}
-          >
-            <Terminal className="h-3.5 w-3.5" />
-            <span>CLI Simulator</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection('config')}
-            className={`h-7 rounded-[4px] text-[12px] font-medium transition-colors ${
-              section === 'config'
-                ? 'bg-[#141518] text-[#EDEDEF]'
-                : 'text-[#8A8F98] hover:text-[#EDEDEF]'
-            }`}
-          >
-            YAML &amp; Config
-          </button>
-        </div>
+        <SegmentedControl<InspectorSection>
+          ariaLabel="Inspector section"
+          size="md"
+          fullWidth
+          value={section}
+          options={INSPECTOR_TABS}
+          onChange={setSection}
+        />
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-6">
+      <div className="scroll-edge-bottom flex-1 overflow-y-auto p-5 space-y-6">
         {section === 'overview' ? (
           <>
             {/* Issue box: only shown when unhealthy */}
@@ -331,7 +328,7 @@ export function MonitorInspector(props: {
           </>
         ) : section === 'terminal' ? (
           <div className="space-y-4">
-            <TerminalProbeConsole monitor={monitor} />
+            <TerminalProbeConsole key={monitor.key} monitor={monitor} />
             <p className="text-[12px] leading-relaxed text-[#8A8F98]">
               This probe console simulates execution of the Koru CLI engine
               against this target. Probe outputs include low-level DNS
@@ -427,8 +424,8 @@ export function MonitorInspector(props: {
                 {!confirmingArchive ? (
                   <button
                     type="button"
-                    onClick={() => setConfirmingArchive(true)}
-                    className="inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] px-3 text-[13px] text-[#8A8F98] hover:border-[#EF4444]/40 hover:text-[#EF4444]"
+                    onClick={() => setConfirmingArchiveKey(monitor.key)}
+                    className="pressable inline-flex h-8 items-center gap-2 rounded-[5px] border border-white/[0.08] px-3 text-[13px] text-[#8A8F98] hover:border-[#EF4444]/40 hover:text-[#EF4444] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Archive monitor</span>
@@ -441,15 +438,15 @@ export function MonitorInspector(props: {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setConfirmingArchive(false)}
-                        className="h-7 rounded-[4px] px-2.5 text-[12.5px] text-[#8A8F98] hover:text-[#EDEDEF]"
+                        onClick={() => setConfirmingArchiveKey(null)}
+                        className="pressable h-7 rounded-[4px] px-2.5 text-[12.5px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={() => archiveMonitor(monitor.key)}
-                        className="h-7 rounded-[4px] bg-[#EF4444] px-3 text-[12.5px] font-medium text-white"
+                        className="pressable h-7 rounded-[4px] bg-[#EF4444] px-3 text-[12.5px] font-medium text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
                       >
                         Confirm
                       </button>

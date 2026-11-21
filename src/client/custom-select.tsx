@@ -23,7 +23,10 @@ export function CustomSelect<T extends string = string>(props: {
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [customInput, setCustomInput] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const selectedOption = props.options.find((opt) => opt.value === props.value);
   const displayLabel =
@@ -33,6 +36,16 @@ export function CustomSelect<T extends string = string>(props: {
     if (!isOpen) {
       return;
     }
+
+    const selectedIdx = props.options.findIndex(
+      (opt) => opt.value === props.value,
+    );
+    const initialIdx = Math.max(selectedIdx, 0);
+    setHighlightedIndex(initialIdx);
+    window.requestAnimationFrame(() => {
+      optionRefs.current[initialIdx]?.focus();
+    });
+
     const handlePointerDown = (event: MouseEvent) => {
       if (
         containerRef.current &&
@@ -41,19 +54,24 @@ export function CustomSelect<T extends string = string>(props: {
         setIsOpen(false);
       }
     };
+
+    // Capture phase stops Esc from propagating to parent modal/drawer listeners.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        event.stopPropagation();
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     };
+
     window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isOpen]);
+  }, [isOpen, props.options, props.value]);
 
   const heightClass =
     props.size === 'sm'
@@ -68,6 +86,16 @@ export function CustomSelect<T extends string = string>(props: {
     props.onChange(trimmed as T);
     setCustomInput('');
     setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const moveHighlight = (nextIndex: number) => {
+    if (props.options.length === 0) {
+      return;
+    }
+    const clamped = (nextIndex + props.options.length) % props.options.length;
+    setHighlightedIndex(clamped);
+    optionRefs.current[clamped]?.focus();
   };
 
   return (
@@ -76,39 +104,79 @@ export function CustomSelect<T extends string = string>(props: {
       className={`relative ${props.className ?? 'w-full'}`}
     >
       <button
+        ref={triggerRef}
         type="button"
         aria-label={props.ariaLabel}
         aria-expanded={isOpen}
+        aria-haspopup="listbox"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex w-full items-center justify-between gap-2 border border-white/[0.08] bg-[#08090A] text-left text-[#EDEDEF] transition-colors hover:border-white/[0.16] focus:border-white/25 focus:outline-none ${heightClass} ${
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+        className={`pressable flex w-full items-center justify-between gap-2 border border-white/[0.08] bg-[#08090A] text-left text-[#EDEDEF] hover:border-white/[0.16] focus:border-white/25 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${heightClass} ${
           props.mono ? 'font-mono-tabular' : ''
         }`}
       >
         <span className="truncate">{displayLabel}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#62666D] transition-transform duration-150 ${
+          className={`h-3.5 w-3.5 shrink-0 text-[#7A8089] transition-transform duration-150 ease-[var(--ease-out)] ${
             isOpen ? 'rotate-180 text-[#EDEDEF]' : ''
           }`}
         />
       </button>
 
       {isOpen ? (
-        <div className="absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[320px] overflow-hidden rounded-[6px] border border-white/[0.1] bg-[#141518] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)]">
+        <div
+          role="listbox"
+          aria-label={props.ariaLabel}
+          onKeyDown={(e) => {
+            if (e.target instanceof HTMLInputElement) {
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              moveHighlight(highlightedIndex + 1);
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              moveHighlight(highlightedIndex - 1);
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              moveHighlight(0);
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              moveHighlight(props.options.length - 1);
+            }
+          }}
+          className="surface-popover surface-elevated-glass origin-top-left absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[320px] overflow-hidden rounded-[6px] border border-white/[0.1] p-1"
+        >
           <div className="max-h-[240px] overflow-y-auto space-y-0.5">
-            {props.options.map((opt) => {
+            {props.options.map((opt, idx) => {
               const isSelected = opt.value === props.value;
+              const isHighlighted = idx === highlightedIndex;
               return (
                 <button
                   key={opt.value}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el;
+                  }}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
                   onClick={() => {
                     props.onChange(opt.value);
                     setIsOpen(false);
+                    triggerRef.current?.focus();
                   }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-[4px] px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-[4px] px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     isSelected
                       ? 'bg-white/[0.08] font-medium text-[#EDEDEF]'
-                      : 'text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF]'
+                      : isHighlighted
+                        ? 'bg-white/[0.05] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF]'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -121,13 +189,13 @@ export function CustomSelect<T extends string = string>(props: {
                         {opt.label}
                       </span>
                       {opt.badge ? (
-                        <span className="rounded bg-white/[0.05] px-1.5 py-0.2 font-mono-tabular text-[10.5px] text-[#62666D]">
+                        <span className="rounded bg-white/[0.05] px-1.5 py-0.2 font-mono-tabular text-[10.5px] text-[#7A8089]">
                           {opt.badge}
                         </span>
                       ) : null}
                     </div>
                     {opt.description ? (
-                      <div className="truncate text-[11px] text-[#62666D]">
+                      <div className="truncate text-[11px] text-[#7A8089]">
                         {opt.description}
                       </div>
                     ) : null}
@@ -156,13 +224,14 @@ export function CustomSelect<T extends string = string>(props: {
                     }
                   }}
                   placeholder={props.customPlaceholder ?? 'New value...'}
-                  className="h-7 flex-1 rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 text-[12px] text-[#EDEDEF] placeholder:text-[#62666D] focus:border-white/25 focus:outline-none"
+                  className="h-7 flex-1 rounded-[4px] border border-white/[0.08] bg-[#08090A] px-2 text-[12px] text-[#EDEDEF] placeholder:text-[#7A8089] focus:border-white/25 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleCommitCustom}
                   title="Use custom value"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#08090A] text-[#8A8F98] hover:text-[#EDEDEF]"
+                  aria-label="Use custom value"
+                  className="pressable inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#08090A] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>

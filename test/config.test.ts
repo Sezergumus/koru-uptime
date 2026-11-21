@@ -69,7 +69,7 @@ test('a valid file maps every monitor type with defaults, overrides, and retenti
       monitor.key,
       monitor.config.type,
       monitor.intervalSeconds,
-      monitor.config.timeoutMs,
+      'timeoutMs' in monitor.config ? monitor.config.timeoutMs : undefined,
       monitor.failureThreshold,
       monitor.recoveryThreshold,
       monitor.source,
@@ -137,18 +137,18 @@ test('unknown top-level, default, and monitor fields are rejected', () => {
     issuesOf(
       withMonitor(
         'type: TCP\nhost: h\nport: 1\nmode: PAUSED',
-        'version: 1\nchannels: []\n',
+        'version: 1\nsurprise_top: []\n',
       ),
     ).map((issue) => issue.path),
-    ['channels', 'monitors[0].mode'],
+    ['surprise_top', 'monitors[0].mode'],
   );
   assert.deepEqual(
     issuesOf(
       withMonitor(
-        'type: HTTP\nurl: https://example.com/\nheaders:\n  Authorization: x',
+        'type: HTTP\nurl: https://example.com/\nheaders:\n  Authorization: literal-secret',
       ),
     ).map((issue) => issue.path),
-    ['monitors[0].headers'],
+    ['monitors[0].headers.Authorization'],
   );
   assert.deepEqual(
     issuesOf('version: 1\ndefaults:\n  nope: 1\nmonitors: []\n').map(
@@ -261,13 +261,25 @@ test('URL credentials, fragments, and unsupported protocols are rejected via sto
   }
 });
 
-test('environment references and credential-looking URL queries are rejected', () => {
-  const reference = issuesOf(
+test('environment references and credential-looking URL queries are validated', () => {
+  const disallowed = issuesOf(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the YAML must contain a literal reference.
-    withMonitor('type: HTTP\nurl: https://example.com/${PATH_PART}'),
+    withMonitor('type: TCP\nhost: ${HOST_NAME}\nport: 5432'),
   );
-  assert.equal(reference[0]?.path, 'monitors[0].url');
-  assert.match(reference[0]?.message ?? '', /Environment references/);
+  assert.equal(disallowed[0]?.path, 'monitors[0].host');
+  assert.match(disallowed[0]?.message ?? '', /Environment references/);
+  const allowed = parseConfig(
+    withMonitor(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the YAML must contain a literal reference.
+      'type: HTTP\nurl: https://example.com/h?token=${API_TOKEN}\nheaders:\n  Authorization: Bearer ${API_TOKEN}',
+    ),
+  );
+  assert.equal(allowed.requiresSecretKey, true);
+  assert.equal(
+    allowed.monitorSecrets.m?.headerTemplates?.Authorization,
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: verifying preserved reference.
+    'Bearer ${API_TOKEN}',
+  );
   const literal = 'abc123literal';
   const query = issuesOf(
     withMonitor(`type: HTTP\nurl: https://example.com/h?api_key=${literal}`),

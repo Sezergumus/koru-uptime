@@ -26,7 +26,7 @@ test('schema 1 upgrades without inventing historical confirmation and the upgrad
   const db = new Database(':memory:');
   t.after(() => db.close());
   seedSchemaOne(db);
-  assert.equal(applyMigrations(db), 2);
+  assert.equal(applyMigrations(db, MIGRATIONS.slice(0, 2)), 2);
   assert.deepEqual(db.prepare('SELECT * FROM coverage_cursor').get(), {
     monitor_id: 1,
     at: 7200,
@@ -46,7 +46,7 @@ test('schema 1 upgrades without inventing historical confirmation and the upgrad
     1,
   );
   assert.deepEqual(db.prepare('SELECT * FROM coverage_spans').all(), []);
-  assert.equal(applyMigrations(db), 2);
+  assert.equal(applyMigrations(db, MIGRATIONS.slice(0, 2)), 2);
   assert.equal(
     db
       .prepare<[], { count: number }>(
@@ -89,7 +89,9 @@ test('migration 2 failure rolls back coverage/progress bootstrap and preserves s
     1,
   );
   db.exec('DROP TABLE hourly_rollups');
-  assert.equal(applyMigrations(db), 2);
+  assert.equal(applyMigrations(db, MIGRATIONS.slice(0, 2)), 2);
+  assert.equal(applyMigrations(db), 4);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
 test('a fresh database receives schema 1 exactly once', (t) => {

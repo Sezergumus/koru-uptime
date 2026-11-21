@@ -71,7 +71,7 @@ Migration 2 adds confirmed coverage spans/cursors, hourly/daily aggregate JSON w
 
 Migration versions are contiguous from 1 and tracked in `settings.schema_version`. Each migration and its version update share a synchronous transaction. On failure, that migration rolls back; earlier committed migrations remain. A newer schema is rejected rather than downgraded. Never edit a migration after it has shipped; append another numbered migration.
 
-WAL/NORMAL is not a power-loss durability guarantee. Buffered ordinary samples have the documented process-crash loss window. Backups must account for the SQLite database and its active WAL; copying only a live `koru.db` is not a supported backup procedure. A backup/export command is not implemented yet.
+WAL/NORMAL is not a power-loss durability guarantee. Buffered ordinary samples have the documented process-crash loss window. Backups must account for the SQLite database and its active WAL; copying only a live `koru.db` is not a supported backup procedure. Use `koru backup --data-dir <dir> --out <file>` to create an atomic SQLite online backup snapshot cleanly with `0600` permissions. When archiving is no longer sufficient, `deleteMonitorHistory(key)` (exposed via `koru purge-history` and `DELETE /api/monitors/:key/history`) permanently deletes an `ARCHIVED` monitor and all cascade-linked history, and `rotateSecretKey(oldKey, newKey)` re-encrypts all `v1:` secret envelopes atomically.
 
 ## Ownership and crash recovery
 
@@ -79,7 +79,7 @@ The lock records a random 256-bit owner token, PID, hostname, creation time, and
 
 A second owner fails before database initialization. An old heartbeat, dead PID, malformed record, or crashed owner never triggers automatic lock deletion. A stopped process may be suspended rather than dead, and PIDs can be reused.
 
-After an unclean exit, inspect the recorded host/PID and verify the prior engine cannot resume. Only then manually remove that data directory's `engine.lock` and restart. Do not delete database/WAL files to recover an ownership lock. There is no unlock command yet. Manual recovery must not run concurrently with an active owner or a new acquisition.
+After an unclean exit, inspect the recorded host/PID and verify the prior engine cannot resume. Then use `koru unlock --data-dir <dir> --confirm` (which refuses if the recorded local PID is still alive unless `--force` is passed) or manually remove that data directory's `engine.lock` before restarting. Do not delete database/WAL files to recover an ownership lock. Recovery must never run concurrently with an active owner or a new acquisition.
 
 ## Error and verification contract
 

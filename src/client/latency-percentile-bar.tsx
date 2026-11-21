@@ -84,26 +84,30 @@ export function LatencyPercentileBar(props: {
       {/* Numerical Benchmarks */}
       <div className="grid grid-cols-4 gap-2 pt-1 font-mono-tabular text-[11.5px]">
         <div>
-          <div className="text-[10.5px] text-[#62666D]">p50 (median)</div>
+          <div className="text-micro text-[10.5px] text-[#7A8089]">
+            p50 (median)
+          </div>
           <div className="font-medium text-[#EDEDEF]">
             {formatLatencyMs(percentiles.p50)}
           </div>
         </div>
         <div>
-          <div className="text-[10.5px] text-[#62666D]">p90</div>
+          <div className="text-micro text-[10.5px] text-[#7A8089]">p90</div>
           <div className="text-[#8A8F98]">
             {formatLatencyMs(percentiles.p90)}
           </div>
         </div>
         <div>
-          <div className="text-[10.5px] text-[#62666D]">p95</div>
+          <div className="text-micro text-[10.5px] text-[#7A8089]">p95</div>
           <div className="font-medium text-[#EDEDEF]">
             {formatLatencyMs(percentiles.p95)}
           </div>
         </div>
         <div>
-          <div className="text-[10.5px] text-[#62666D]">p99 (tail)</div>
-          <div className="text-amber-400/90">
+          <div className="text-micro text-[10.5px] text-[#7A8089]">
+            p99 (tail)
+          </div>
+          <div className="text-[#F59E0B]/90">
             {formatLatencyMs(percentiles.p99)}
           </div>
         </div>

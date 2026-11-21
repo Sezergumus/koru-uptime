@@ -1,11 +1,11 @@
 // Checks HTTP status and optional bounded body assertions without following redirects.
-import type { HttpMonitor, ProbeResult } from '../../shared/types.ts';
+import type { ProbeResult, ResolvedHttpMonitor } from '../../shared/types.ts';
 import { boundedProbe, ProbeFailure } from './common.ts';
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 
 export function probeHttp(
-  monitor: HttpMonitor,
+  monitor: ResolvedHttpMonitor,
   signal: AbortSignal,
 ): Promise<ProbeResult> {
   return boundedProbe(
@@ -24,7 +24,10 @@ export function probeHttp(
       const response = await fetch(url, {
         signal: abort,
         redirect: 'manual',
-        headers: { 'user-agent': 'koru/0.1' },
+        headers: {
+          ...monitor.headers,
+          'user-agent': 'koru/0.1',
+        },
       });
       const metadata = { statusCode: response.status };
       const reader = response.body?.getReader();

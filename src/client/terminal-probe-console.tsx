@@ -78,10 +78,10 @@ Latency breakdown:
             type="button"
             onClick={handleCopy}
             title="Copy terminal output"
-            className="inline-flex h-5.5 items-center gap-1 rounded border border-white/[0.08] bg-[#141518] px-2 text-[10.5px] text-[#8A8F98] hover:text-[#EDEDEF]"
+            className="pressable inline-flex h-5.5 items-center gap-1 rounded border border-white/[0.08] bg-[#141518] px-2 text-[10.5px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             {copied ? (
-              <Check className="h-3 w-3 text-emerald-400" />
+              <Check className="h-3 w-3 text-[#10B981]" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -92,7 +92,7 @@ Latency breakdown:
             type="button"
             disabled={isRunning}
             onClick={handleRun}
-            className="inline-flex h-5.5 items-center gap-1 rounded border border-emerald-500/20 bg-emerald-500/10 px-2 text-[10.5px] font-medium text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50"
+            className="pressable inline-flex h-5.5 items-center gap-1 rounded border border-white/[0.12] bg-[#141518] px-2 text-[10.5px] font-medium text-[#EDEDEF] hover:border-white/[0.2] disabled:opacity-50 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             {isRunning ? (
               <RotateCw className="h-3 w-3 animate-spin" />
@@ -105,8 +105,8 @@ Latency breakdown:
       </div>
 
       {/* Terminal Body */}
-      <pre className="p-3 font-mono text-[11px] leading-relaxed text-[#EDEDEF] overflow-x-auto whitespace-pre font-mono-tabular selection:bg-white/20">
-        <span className="text-[#62666D]">$</span>{' '}
+      <pre className="p-3 text-[11px] leading-relaxed text-[#EDEDEF] overflow-x-auto whitespace-pre font-mono-tabular selection:bg-white/20">
+        <span className="text-[#7A8089]">$</span>{' '}
         <span className="text-[#8A8F98]">{cliCmd}</span>
         {'\n\n'}
         {isDown ? (

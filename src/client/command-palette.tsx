@@ -56,6 +56,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const projects = useMemo(() => {
     const unique = new Set<string>();
@@ -69,9 +71,13 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (isCommandPaletteOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery('');
       setActiveIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 10);
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+      return () => {
+        previousFocusRef.current?.focus();
+      };
     }
   }, [isCommandPaletteOpen]);
 
@@ -330,14 +336,20 @@ export function CommandPalette() {
     togglePauseMonitor,
   ]);
 
-  if (!isCommandPaletteOpen) {
-    return null;
-  }
-
   const clampedIndex = Math.min(
     Math.max(0, activeIndex),
     Math.max(0, items.length - 1),
   );
+
+  useEffect(() => {
+    if (isCommandPaletteOpen) {
+      itemRefs.current[clampedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [clampedIndex, isCommandPaletteOpen]);
+
+  if (!isCommandPaletteOpen) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
@@ -351,10 +363,10 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative z-10 w-full max-w-[580px] overflow-hidden rounded-[8px] border border-white/[0.1] bg-[#0F1012] text-[#EDEDEF]"
+        className="surface-elevated-glass relative z-10 w-full max-w-[580px] overflow-hidden rounded-[8px] border border-white/[0.1] text-[#EDEDEF]"
       >
         <div className="flex h-11 items-center border-b border-white/[0.06] px-3.5">
-          <Search className="mr-2.5 h-4 w-4 text-[#62666D]" />
+          <Search className="mr-2.5 h-4 w-4 text-[#7A8089]" />
           <input
             ref={inputRef}
             type="text"
@@ -388,16 +400,16 @@ export function CommandPalette() {
               }
             }}
             placeholder="Type a command, project, or endpoint name..."
-            className="h-full flex-1 bg-transparent text-[13.5px] text-[#EDEDEF] placeholder:text-[#62666D] focus:outline-none"
+            className="h-full flex-1 bg-transparent text-[13.5px] text-[#EDEDEF] placeholder:text-[#7A8089] focus:outline-none"
           />
-          <kbd className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#62666D]">
+          <kbd className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#7A8089]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[380px] overflow-y-auto p-1.5">
+        <div className="scroll-edge-bottom max-h-[380px] overflow-y-auto p-1.5">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-[12.5px] text-[#62666D]">
+            <div className="py-8 text-center text-[12.5px] text-[#7A8089]">
               No matching commands, projects, or monitors.
             </div>
           ) : (
@@ -410,31 +422,34 @@ export function CommandPalette() {
               return (
                 <div key={item.id}>
                   {showSectionHeader ? (
-                    <div className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-wide text-[#62666D] uppercase">
+                    <div className="text-micro px-2.5 pt-2.5 pb-1 text-[11px] font-medium text-[#7A8089] uppercase">
                       {item.section}
                     </div>
                   ) : null}
                   <button
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
                     type="button"
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={item.onSelect}
-                    className={`flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 text-left text-[12.5px] transition-colors ${
+                    className={`pressable flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 text-left text-[12.5px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                       isSelected
-                        ? 'bg-[#141518] text-[#EDEDEF]'
-                        : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
+                        ? 'bg-white/[0.08] text-[#EDEDEF]'
+                        : 'text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       {item.dotState !== undefined ? (
                         <StatusDot state={item.dotState} />
                       ) : (
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#62666D]" />
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-[#7A8089]" />
                       )}
                       <span className="truncate font-medium text-[#EDEDEF]">
                         {item.label}
                       </span>
                       {item.subtitle ? (
-                        <span className="truncate font-mono-tabular text-[11px] text-[#62666D]">
+                        <span className="truncate font-mono-tabular text-[11px] text-[#7A8089]">
                           {item.subtitle}
                         </span>
                       ) : null}
@@ -452,7 +467,7 @@ export function CommandPalette() {
         </div>
 
         {/* Footer keyboard hints */}
-        <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#0B0C0E] px-3.5 py-2 text-[11.5px] text-[#62666D]">
+        <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#0B0C0E]/85 px-3.5 py-2 text-[11.5px] text-[#7A8089]">
           <span>
             <kbd className="font-mono-tabular text-[#8A8F98]">↑↓</kbd> navigate
             · <kbd className="font-mono-tabular text-[#8A8F98]">↵</kbd> select ·{' '}

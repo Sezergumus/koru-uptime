@@ -88,7 +88,8 @@ test('CLI errors redact input and reject unavailable commands', async () => {
     ['check', 'http://admin:secret-password@127.0.0.1:1'],
     ['check', 'secret-not-a-url'],
     ['check', 'http://127.0.0.1', '--unknown=secret-option'],
-    ['serve'],
+    ['run'],
+    ['unknown-command'],
   ]) {
     const result = await cli(args);
     assert.equal(result.code, 2);

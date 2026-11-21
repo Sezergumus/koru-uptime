@@ -82,6 +82,7 @@ export type ClientMonitor = {
   readonly mode: MonitorMode;
   readonly health: MonitorHealth;
   readonly publishedOnStatusPage: boolean;
+  readonly channels?: readonly string[];
   readonly intervalSeconds: number;
   readonly failureThreshold: number;
   readonly recoveryThreshold: number;
@@ -142,7 +143,13 @@ export type NotificationChannel = {
   readonly id: string;
   readonly key: string;
   readonly name: string;
-  readonly type: 'WEBHOOK' | 'SMTP' | 'CONSOLE';
+  readonly type:
+    | 'WEBHOOK'
+    | 'SMTP'
+    | 'CONSOLE'
+    | 'TELEGRAM'
+    | 'SLACK'
+    | 'DISCORD';
   readonly source: MonitorSource;
   readonly enabled: boolean;
   readonly endpointOrRecipient: string;

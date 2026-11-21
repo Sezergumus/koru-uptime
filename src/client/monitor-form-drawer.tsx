@@ -1,6 +1,6 @@
 // Renders the slide-over form for creating or editing a UI-owned monitor with live koru.yml preview.
 import { Check, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
 import { toKoruYamlSnippet } from './formatters.ts';
@@ -31,6 +31,7 @@ const LAYER_OPTIONS: readonly SelectOption[] = [
 export function MonitorFormDrawer() {
   const {
     monitors,
+    channels,
     isNewMonitorOpen,
     editingMonitor,
     defaultProjectForNew,
@@ -66,12 +67,20 @@ export function MonitorFormDrawer() {
   const [failureThreshold, setFailureThreshold] = useState('3');
   const [recoveryThreshold, setRecoveryThreshold] = useState('2');
   const [publishedOnStatusPage, setPublishedOnStatusPage] = useState(true);
+  const [selectedChannels, setSelectedChannels] = useState<readonly string[]>(
+    [],
+  );
   const [formError, setFormError] = useState<string | null>(null);
+  const keyInputRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    window.requestAnimationFrame(() => keyInputRef.current?.focus());
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -79,7 +88,10 @@ export function MonitorFormDrawer() {
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
   }, [closeMonitorForm, isOpen]);
 
   useEffect(() => {
@@ -93,6 +105,7 @@ export function MonitorFormDrawer() {
       setFailureThreshold(String(editingMonitor.failureThreshold));
       setRecoveryThreshold(String(editingMonitor.recoveryThreshold));
       setPublishedOnStatusPage(editingMonitor.publishedOnStatusPage);
+      setSelectedChannels(editingMonitor.channels ?? []);
 
       switch (editingMonitor.config.type) {
         case 'HTTP':
@@ -262,7 +275,7 @@ export function MonitorFormDrawer() {
     return null;
   }
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const draft: MonitorFormDraft = {
       key,
@@ -277,8 +290,9 @@ export function MonitorFormDrawer() {
         Number.parseInt(recoveryThreshold, 10) || 2,
       ),
       publishedOnStatusPage,
+      channels: selectedChannels,
     };
-    const outcome = saveMonitor(draft, editingMonitor?.key);
+    const outcome = await saveMonitor(draft, editingMonitor?.key);
     if (!outcome.ok) {
       setFormError(outcome.error ?? 'Invalid monitor configuration.');
     }
@@ -290,7 +304,7 @@ export function MonitorFormDrawer() {
         type="button"
         aria-label="Close monitor form"
         onClick={closeMonitorForm}
-        className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+        className="surface-backdrop fixed inset-0 bg-black/60 backdrop-blur-[1px]"
       />
       <div
         role="dialog"
@@ -300,11 +314,11 @@ export function MonitorFormDrawer() {
             ? `Edit monitor · ${editingMonitor.key}`
             : 'New monitor'
         }
-        className="relative z-10 flex h-full w-full max-w-[540px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]"
+        className="surface-drawer-overlay relative z-10 flex h-full w-full max-w-[540px] flex-col border-l border-white/[0.08] bg-[#0F1012] text-[#EDEDEF]"
       >
         <div className="flex h-14 items-center justify-between border-b border-white/[0.06] px-5">
           <div>
-            <h2 className="text-[16px] font-semibold tracking-tight text-[#EDEDEF]">
+            <h2 className="heading-display text-[16px] font-semibold text-[#EDEDEF]">
               {editingMonitor
                 ? `Edit monitor · ${editingMonitor.key}`
                 : 'New monitor'}
@@ -313,7 +327,8 @@ export function MonitorFormDrawer() {
           <button
             type="button"
             onClick={closeMonitorForm}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+            aria-label="Close monitor form"
+            className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <X className="h-4 w-4" />
           </button>
@@ -335,6 +350,7 @@ export function MonitorFormDrawer() {
                 Stable key (ASCII)
               </span>
               <input
+                ref={keyInputRef}
                 type="text"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
@@ -666,7 +682,7 @@ export function MonitorFormDrawer() {
             />
             <span
               aria-hidden="true"
-              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-white/30 ${
+              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-[background-color,border-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-white/30 ${
                 publishedOnStatusPage
                   ? 'border-white bg-[#EDEDEF] text-[#08090A]'
                   : 'border-white/20 bg-[#08090A] text-transparent group-hover:border-white/35'
@@ -680,6 +696,39 @@ export function MonitorFormDrawer() {
               page
             </span>
           </label>
+
+          {channels.length > 0 ? (
+            <div className="space-y-2">
+              <span className="text-[12.5px] font-medium text-[#8A8F98]">
+                Notification channels
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {channels.map((ch) => {
+                  const active = selectedChannels.includes(ch.key);
+                  return (
+                    <button
+                      key={ch.key}
+                      type="button"
+                      onClick={() =>
+                        setSelectedChannels((prev) =>
+                          prev.includes(ch.key)
+                            ? prev.filter((k) => k !== ch.key)
+                            : [...prev, ch.key],
+                        )
+                      }
+                      className={`pressable rounded-[5px] border px-2.5 py-1 text-[12px] ${
+                        active
+                          ? 'border-white/30 bg-white/[0.1] text-[#EDEDEF]'
+                          : 'border-white/[0.08] bg-[#08090A] text-[#8A8F98] hover:text-[#EDEDEF]'
+                      }`}
+                    >
+                      {ch.name} ({ch.type})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           {/* Live koru.yml snippet preview */}
           <div className="space-y-2">
@@ -702,13 +751,13 @@ export function MonitorFormDrawer() {
             <button
               type="button"
               onClick={closeMonitorForm}
-              className="h-8.5 rounded-[5px] border border-white/[0.08] px-3.5 text-[13px] text-[#8A8F98] hover:text-[#EDEDEF]"
+              className="pressable h-8.5 rounded-[5px] border border-white/[0.08] px-3.5 text-[13px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="btn-tactile h-8.5 rounded-[5px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A] hover:opacity-90"
+              className="btn-tactile h-8.5 rounded-[5px] bg-[#EDEDEF] px-4 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
             >
               {editingMonitor ? 'Save changes' : 'Create monitor'}
             </button>

@@ -48,18 +48,23 @@ monitors:
 - At most 1,000 monitors and 1 MiB per file.
 - Retention limits: `raw_hours` 1–87600, `hourly_days` and `daily_days` 1–36500.
 
-## What is rejected
+## Supported Features and Validation
 
-Validation collects every issue before failing and rejects:
+Validation collects every issue before failing and supports:
 
-- unknown or misplaced fields, including `headers`, `mode`, `channels`, and fields of another monitor type;
-- duplicate YAML mapping keys, duplicate monitor keys, YAML aliases/anchors, custom tags, merge keys, and multiple documents;
-- unsupported monitor types. `HEARTBEAT` fails with a dedicated message because `koru run` has no HTTP listener to receive heartbeats;
-- invalid ranges, non-integer numbers, and rules shared with storage (URL credentials, hosts, DNS server syntax, record families);
-- `${NAME}` environment references in any value;
-- HTTP URL query parameters whose names look like credentials (`token`, `secret`, `password`, `api_key`, `authorization`, `signature`, `credential`) and carry a value.
+- top-level `version: 1`, `defaults` (including default `channels`), `retention`, `channels` (`CONSOLE`, `WEBHOOK`, `SMTP`, `TELEGRAM`, `SLACK`, `DISCORD`), and `monitors` (`HTTP`, `TCP`, `DNS`, `SSL`, and `HEARTBEAT` in `serve` mode);
+- `ca_file` on `SSL` monitors (resolved relative to `koru.yml`, read as UTF-8 PEM certificates up to 1 MiB);
+- `${NAME}` environment references in HTTP/Webhook URLs, HTTP/Webhook `headers`, Webhook `secret`, SMTP `username`/`password`, Telegram `bot_token`, and Slack/Discord webhook `url` (resolved values are encrypted with AES-256-GCM under `KORU_SECRET_KEY`, while references stay preserved for display);
+- monitor organization metadata: `project`, `group`, `published` (status page visibility), and `channels`.
 
-**Secrets are not supported yet.** Stored monitor configuration is plain JSON in SQLite, and encrypted secret storage (`KORU_SECRET_KEY`) belongs to the notification milestone. Until then, a reference such as `${API_TOKEN}` would either be stored verbatim or persist its resolved value in plaintext, so references are rejected rather than half-supported. Header assertions and private CA files (`ca_file`) are deferred for the same reason.
+Validation rejects:
+
+- unknown or misplaced fields, including `mode` and fields of another monitor type;
+- duplicate YAML mapping keys, duplicate monitor/channel keys, YAML aliases/anchors, custom tags, merge keys, and multiple documents;
+- `HEARTBEAT` monitors when validating for `koru run` (which has no HTTP listener to receive pulses);
+- references to absent channel keys in `defaults.channels` or `monitors[].channels`;
+- literal (non-`${NAME}`) secrets in `headers`, Webhook `secret`, SMTP `password`, or credential-looking HTTP URL query parameters;
+- invalid ranges, non-integer numbers, and rules shared with storage (URL credentials, hosts, DNS server syntax, record families).
 
 Diagnostics contain only a field path (for example `monitors[2].timeout_ms`) or a `line N, column M` position plus a fixed message. They never include configured values or raw parser text. Storage-rule messages are static and also omit values.
 
@@ -85,7 +90,7 @@ Reads and validates the file. It never probes, loads SQLite, reads the environme
 
 Callers pass inputs produced by `parseConfig`, which already normalizes them with the storage rules.
 
-## `koru run --config <file> [--data-dir <dir>] [--json]`
+## `koru run --config <file> [--data-dir <dir>] [--quiet | --log-level <level>] [--json]`
 
 1. Read and validate the file. An invalid file exits 2 before the data directory is created.
 2. Open the data directory (default `./data`), which acquires exclusive engine ownership. A directory owned by another engine exits 1 with the ownership message.

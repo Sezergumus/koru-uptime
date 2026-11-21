@@ -15,7 +15,11 @@ export type SchedulerOptions = {
   runtime?: Runtime;
   onFailure?: (error: EngineError) => void;
 };
-type Pending = ScheduledMonitor & { dueAt: number; order: number };
+type Pending = ScheduledMonitor & {
+  dueAt: number;
+  order: number;
+  generation: number;
+};
 type Running = { controller: AbortController; promise: Promise<void> };
 
 export class Scheduler {
@@ -31,6 +35,8 @@ export class Scheduler {
   private readonly spread: number;
   private readonly random: () => number;
   private readonly running = new Map<string, Running>();
+  private readonly generations = new Map<string, number>();
+  private readonly intervals = new Map<string, number>();
   private cancelWake: (() => void) | undefined;
   private lifecycle: 'ready' | 'running' | 'stopped' = 'ready';
   private order = 0;
@@ -81,7 +87,10 @@ export class Scheduler {
     return this.running.size;
   }
   get pendingCount(): number {
-    return this.heap.size;
+    return this.generations.size - this.running.size;
+  }
+  get concurrencyLimit(): number {
+    return this.concurrency;
   }
   get failure(): EngineError | undefined {
     return this.error;
@@ -95,14 +104,69 @@ export class Scheduler {
       );
     const now = this.runtime.monotonic();
     for (const task of this.tasks) {
+      this.generations.set(task.key, 1);
+      this.intervals.set(task.key, task.intervalMs);
       this.heap.push({
         ...task,
         dueAt: now + Math.min(this.spread, task.intervalMs) * this.sample(),
         order: this.order++,
+        generation: 1,
       });
     }
     this.lifecycle = 'running';
     this.pulse();
+  }
+
+  addOrUpdateTask(task: ScheduledMonitor, runImmediately = true): void {
+    if (this.lifecycle !== 'running') return;
+    optionInteger(task.intervalMs, 'Monitor interval', 1, 86_400_000);
+    const generation = (this.generations.get(task.key) ?? 0) + 1;
+    this.generations.set(task.key, generation);
+    this.intervals.set(task.key, task.intervalMs);
+    if (!this.running.has(task.key)) {
+      const now = this.runtime.monotonic();
+      const dueAt = runImmediately
+        ? now
+        : now + Math.min(this.spread, task.intervalMs) * this.sample();
+      this.heap.push({
+        key: task.key,
+        intervalMs: task.intervalMs,
+        dueAt,
+        order: this.order++,
+        generation,
+      });
+      this.pulse();
+    }
+  }
+
+  removeTask(key: string): void {
+    this.generations.delete(key);
+    this.intervals.delete(key);
+    const active = this.running.get(key);
+    if (active) {
+      active.controller.abort();
+    }
+    if (this.lifecycle === 'running') {
+      this.pulse();
+    }
+  }
+
+  triggerNow(key: string): boolean {
+    if (this.lifecycle !== 'running') return false;
+    const intervalMs = this.intervals.get(key);
+    if (intervalMs === undefined) return false;
+    if (this.running.has(key)) return false;
+    const generation = (this.generations.get(key) ?? 0) + 1;
+    this.generations.set(key, generation);
+    this.heap.push({
+      key,
+      intervalMs,
+      dueAt: this.runtime.monotonic(),
+      order: this.order++,
+      generation,
+    });
+    this.pulse();
+    return true;
   }
 
   stopScheduling(): void {
@@ -110,6 +174,8 @@ export class Scheduler {
     this.cancelWake?.();
     this.cancelWake = undefined;
     this.heap.clear();
+    this.generations.clear();
+    this.intervals.clear();
   }
 
   abort(): void {
@@ -130,6 +196,15 @@ export class Scheduler {
     return value;
   }
 
+  private peekLive(): Pending | undefined {
+    for (;;) {
+      const top = this.heap.peek();
+      if (!top) return undefined;
+      if (this.generations.get(top.key) === top.generation) return top;
+      this.heap.pop();
+    }
+  }
+
   private pulse(): void {
     this.cancelWake?.();
     this.cancelWake = undefined;
@@ -139,12 +214,15 @@ export class Scheduler {
         this.lifecycle === 'running' &&
         this.running.size < this.concurrency
       ) {
-        const task = this.heap.peek();
+        const task = this.peekLive();
         const now = this.runtime.monotonic();
         if (!task || task.dueAt > now) break;
         this.heap.pop();
+        if (this.running.has(task.key)) continue;
+        const intervalMs = this.intervals.get(task.key);
+        if (intervalMs === undefined) continue;
         const nextDue =
-          now + task.intervalMs * (1 + (this.sample() * 2 - 1) * this.jitter);
+          now + intervalMs * (1 + (this.sample() * 2 - 1) * this.jitter);
         const active: Running = {
           controller: new AbortController(),
           promise: Promise.resolve(),
@@ -158,17 +236,25 @@ export class Scheduler {
           .catch((cause: unknown) => this.fail(cause))
           .finally(() => {
             this.running.delete(task.key);
-            if (this.lifecycle === 'running') {
+            const currentGeneration = this.generations.get(task.key);
+            const currentInterval = this.intervals.get(task.key);
+            if (
+              this.lifecycle === 'running' &&
+              currentGeneration !== undefined &&
+              currentInterval !== undefined
+            ) {
               this.heap.push({
-                ...task,
+                key: task.key,
+                intervalMs: currentInterval,
                 dueAt: Math.max(nextDue, this.runtime.monotonic()),
                 order: this.order++,
+                generation: currentGeneration,
               });
               this.pulse();
             }
           });
       }
-      const next = this.heap.peek();
+      const next = this.peekLive();
       if (
         this.lifecycle === 'running' &&
         next &&

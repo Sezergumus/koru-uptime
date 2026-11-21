@@ -14,11 +14,9 @@ Koru is a self-hosted, single-process monitoring engine with SQLite storage, a C
 | Phase 3           | React/Vite UI, private/public SSE, sanitized status page                                       | Keyboard/accessibility checks; live-update performance with 200 monitors   |
 | Phase 4           | Extensions and reassessment of `node:sqlite`                                                   | Written compatibility and resource measurements                            |
 
-No runtime dependencies are needed for the first delivery. Add `better-sqlite3`, `yaml`, Express, and nodemailer only with their respective features. The package is private and unlicensed pending an explicit distribution/license decision.
+No runtime dependencies are needed for the first delivery. `better-sqlite3`, `yaml`, `express`, and `nodemailer` are installed for their respective features. The repository uses Business Source License 1.1 (`LICENSE`), granting free internal/self-hosted use while reserving commercial distribution and hosted/SaaS rights to the owner.
 
-Delivered after the first checker: Phase 1 step 3, the internal SQLite storage and ownership API. `better-sqlite3` is now installed for this feature. See [the storage API](docs/storage.md) and `PROJECT_STATUS.md` for the implemented surface and its verification.
-
-Also delivered: Phase 1 step 4, the internal scheduler/state-machine/write-buffer engine, and step 5, hourly/daily roll-ups, confirmed coverage, retention, and bounded maintenance. See [the engine API](docs/engine.md) and [roll-ups](docs/rollups.md). Phase 1 step 6 then added the YAML loader, `koru validate`, atomic idempotent sync, and `koru run` ([configuration](docs/configuration.md)). The server and UI remain outstanding; `serve` is not available yet.
+Delivered: Phase 1 (probes, `koru check`, SQLite storage/ownership, scheduler/anti-flapping/write-buffer engine, roll-ups/maintenance, YAML loader/sync, `koru validate`, `koru run`), Phase 2 (`notification_outbox` migration 3, AES-256-GCM secret storage via `KORU_SECRET_KEY`, console/webhook/SMTP delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, and `koru status`), Phase 3 (live React/Vite SPA hydration, session auth, private/public SSE, and sanitized `/status`), and Phase 4 (200-monitor resource measurements and `node:sqlite` reassessment in [performance](docs/performance.md)).
 
 ## 2. Commands and modes
 
@@ -31,7 +29,7 @@ Also delivered: Phase 1 step 4, the internal scheduler/state-machine/write-buffe
 | `koru serve --headless --config <file>` | Same HTTP and heartbeat capabilities, without the SPA                                | Yes           | Yes, exclusive engine owner |
 | `koru status`                           | Read sanitized engine state from the authenticated API                               | No            | No direct database access   |
 
-`check`, `validate`, `run`, `--help`, and `--version` are implemented. Other commands exit 2 with an actionable message. `run` configurations containing heartbeat monitors fail validation, because `run` cannot receive them. A notification channel unsupported in a selected mode also fails validation before the engine starts.
+`check`, `validate`, `run`, `setup`, `serve`, `status`, `--help`, and `--version` are implemented. `run` configurations containing heartbeat monitors fail validation, because `run` cannot receive them. A notification channel unsupported in a selected mode also fails validation before the engine starts.
 
 One-shot check interface:
 
@@ -178,6 +176,6 @@ Maintained Node LTS versions are the support policy. Current baseline is Node >=
 
 Required checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:dist`. Probe tests use loopback HTTP, TCP, UDP DNS and TLS servers, including failure, timeout, cancellation, assertion, redaction, and resource-cleanup cases. Fixtures must not require an internet service, external openssl binary, or the machine's DNS. Test both native source execution and compiled CLI behavior. CI installs with `--frozen-lockfile`.
 
-License is deliberately UNLICENSED until the owner chooses one. No publication, deployment, or commit is implied by project scaffolding.
+Source-available license is `BUSL-1.1` (`LICENSE`, reserving commercial distribution and hosted/SaaS rights to the project owner). No publication, deployment, or remote push is performed automatically.
 
 Primary runtime references: [Node TypeScript execution](https://nodejs.org/api/typescript.html), [Node release support policy](https://nodejs.org/en/about/previous-releases), [Node DNS Resolver API](https://nodejs.org/api/dns.html).

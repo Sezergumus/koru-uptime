@@ -164,18 +164,37 @@ export function LatencySparkline(props: {
           ) : null}
         </svg>
 
-        {/* Interactive hover hit zones */}
-        <div className="absolute inset-0 flex">
+        {/* Interactive 1:1 pointer tracking + keyboard accessible hit zones */}
+        <div
+          className="absolute inset-0 flex"
+          onPointerMove={(event) => {
+            if (event.pointerType === 'touch' && event.buttons === 0) {
+              return;
+            }
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (rect.width <= 0 || buckets.length === 0) {
+              return;
+            }
+            const ratio = Math.min(
+              1,
+              Math.max(0, (event.clientX - rect.left) / rect.width),
+            );
+            const idx = Math.min(
+              buckets.length - 1,
+              Math.round(ratio * (buckets.length - 1)),
+            );
+            setHoveredIndex(idx);
+          }}
+          onPointerLeave={() => setHoveredIndex(null)}
+        >
           {buckets.map((bucket, idx) => (
             <button
               key={bucket.bucketStart}
               type="button"
               aria-label={`${formatUtcTimestamp(bucket.bucketStart)} p95 ${formatLatencyMs(bucket.p95)}`}
-              onMouseEnter={() => setHoveredIndex(idx)}
-              onMouseLeave={() => setHoveredIndex(null)}
               onFocus={() => setHoveredIndex(idx)}
               onBlur={() => setHoveredIndex(null)}
-              className="h-full flex-1 bg-transparent focus:outline-none"
+              className="h-full flex-1 bg-transparent focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30"
             />
           ))}
         </div>

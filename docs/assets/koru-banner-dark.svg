@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="340" viewBox="0 0 1120 340" fill="none">
+  <title>Koru — Quiet until something breaks.</title>
+  <defs>
+    <radialGradient id="koru-dark-glow" cx="76%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="koru-dark-dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#FFFFFF" fill-opacity="0.06" />
+    </pattern>
+    <linearGradient id="koru-dark-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.2" />
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.3" />
+    </linearGradient>
+    <mask id="koru-dark-mask">
+      <rect width="1120" height="340" fill="url(#koru-dark-fade)" />
+    </mask>
+  </defs>
+
+  <rect x="1" y="1" width="1118" height="338" rx="14" fill="#08090A" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1" />
+  <rect x="1" y="1" width="1118" height="338" rx="14" fill="url(#koru-dark-dots)" mask="url(#koru-dark-mask)" />
+  <rect x="1" y="1" width="1118" height="338" rx="14" fill="url(#koru-dark-glow)" />
+
+  <!-- Left Brand Lockup -->
+  <g transform="translate(56, 52) scale(1.2)">
+    <path d="M 4.8 25 Q 5.5 20.5 5.5 16 A 10.5 10.5 0 1 1 16 26.5 A 6 6 0 1 1 20.24 16.26" stroke="#EDEDEF" stroke-width="2.35" stroke-linecap="round" />
+    <circle cx="16" cy="20.5" r="2.4" fill="#10B981" />
+  </g>
+  <text x="106" y="79" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="-0.03em">Koru</text>
+
+  <rect x="178" y="59" width="58" height="22" rx="11" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.1" />
+  <text x="207" y="74" text-anchor="middle" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">v0.1.0</text>
+
+  <!-- Hero Headline & Subtitle -->
+  <text x="56" y="148" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="-0.035em">Quiet until</text>
+  <text x="56" y="194" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="600" letter-spacing="-0.035em">something breaks.</text>
+  <text x="56" y="232" fill="#8A8F98" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15.5">Self-hosted uptime monitoring engine in a single Node.js process.</text>
+
+  <!-- Capability Pills -->
+  <g font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#A1A6B0">
+    <rect x="56" y="260" width="166" height="28" rx="6" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.09" />
+    <text x="139" y="278" text-anchor="middle">HTTP · TCP · DNS · SSL</text>
+
+    <rect x="230" y="260" width="108" height="28" rx="6" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.09" />
+    <text x="284" y="278" text-anchor="middle">Anti-flapping</text>
+
+    <rect x="346" y="260" width="92" height="28" rx="6" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.09" />
+    <text x="392" y="278" text-anchor="middle">SQLite WAL</text>
+
+    <rect x="446" y="260" width="104" height="28" rx="6" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.09" />
+    <text x="498" y="278" text-anchor="middle">Headless CLI</text>
+  </g>
+
+  <!-- Right UI Window Card -->
+  <rect x="598" y="38" width="468" height="264" rx="10" fill="#0F1012" stroke="#FFFFFF" stroke-opacity="0.1" />
+  <line x1="598" y1="80" x2="1066" y2="80" stroke="#FFFFFF" stroke-opacity="0.06" />
+  <circle cx="620" cy="59" r="4" fill="#10B981" />
+  <text x="632" y="63" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500">Monitors</text>
+  <text x="692" y="63" fill="#62666D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">· 3 shown</text>
+  <text x="1048" y="63" text-anchor="end" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">p95 exact · WAL</text>
+
+  <!-- Row 1: api-health -->
+  <line x1="598" y1="128" x2="1066" y2="128" stroke="#FFFFFF" stroke-opacity="0.05" />
+  <circle cx="620" cy="104" r="3.8" fill="#10B981" />
+  <text x="633" y="108" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="500">api-health</text>
+  <rect x="706" y="95" width="40" height="18" rx="4" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.06" />
+  <text x="726" y="108" text-anchor="middle" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">HTTP</text>
+  <g fill="#FFFFFF" fill-opacity="0.18">
+    <rect x="920" y="97" width="3" height="13" rx="1.5" /><rect x="925.5" y="97" width="3" height="13" rx="1.5" /><rect x="931" y="97" width="3" height="13" rx="1.5" /><rect x="936.5" y="97" width="3" height="13" rx="1.5" /><rect x="942" y="97" width="3" height="13" rx="1.5" /><rect x="947.5" y="97" width="3" height="13" rx="1.5" /><rect x="953" y="97" width="3" height="13" rx="1.5" /><rect x="958.5" y="97" width="3" height="13" rx="1.5" /><rect x="964" y="97" width="3" height="13" rx="1.5" /><rect x="969.5" y="97" width="3" height="13" rx="1.5" /><rect x="975" y="97" width="3" height="13" rx="1.5" /><rect x="980.5" y="97" width="3" height="13" rx="1.5" />
+  </g>
+  <text x="1048" y="108" text-anchor="end" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">11.4ms</text>
+
+  <!-- Row 2: postgres-primary -->
+  <line x1="598" y1="176" x2="1066" y2="176" stroke="#FFFFFF" stroke-opacity="0.05" />
+  <circle cx="620" cy="152" r="3.8" fill="#10B981" />
+  <text x="633" y="156" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="500">postgres-primary</text>
+  <rect x="750" y="143" width="34" height="18" rx="4" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.06" />
+  <text x="767" y="156" text-anchor="middle" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">TCP</text>
+  <g fill="#FFFFFF" fill-opacity="0.18">
+    <rect x="920" y="145" width="3" height="13" rx="1.5" /><rect x="925.5" y="145" width="3" height="13" rx="1.5" /><rect x="931" y="145" width="3" height="13" rx="1.5" /><rect x="936.5" y="145" width="3" height="13" rx="1.5" /><rect x="942" y="145" width="3" height="13" rx="1.5" /><rect x="947.5" y="145" width="3" height="13" rx="1.5" /><rect x="953" y="145" width="3" height="13" rx="1.5" /><rect x="958.5" y="145" width="3" height="13" rx="1.5" /><rect x="964" y="145" width="3" height="13" rx="1.5" /><rect x="969.5" y="145" width="3" height="13" rx="1.5" /><rect x="975" y="145" width="3" height="13" rx="1.5" /><rect x="980.5" y="145" width="3" height="13" rx="1.5" />
+  </g>
+  <text x="1048" y="156" text-anchor="end" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">0.8ms</text>
+
+  <!-- Row 3: edge-certificate -->
+  <circle cx="620" cy="200" r="3.8" fill="#F59E0B" />
+  <text x="633" y="204" fill="#EDEDEF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="500">edge-certificate</text>
+  <rect x="742" y="191" width="34" height="18" rx="4" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.06" />
+  <text x="759" y="204" text-anchor="middle" fill="#8A8F98" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">SSL</text>
+  <g fill="#FFFFFF" fill-opacity="0.18">
+    <rect x="920" y="193" width="3" height="13" rx="1.5" /><rect x="925.5" y="193" width="3" height="13" rx="1.5" /><rect x="931" y="193" width="3" height="13" rx="1.5" /><rect x="936.5" y="193" width="3" height="13" rx="1.5" /><rect x="942" y="193" width="3" height="13" rx="1.5" /><rect x="947.5" y="193" width="3" height="13" rx="1.5" /><rect x="953" y="193" width="3" height="13" rx="1.5" /><rect x="958.5" y="193" width="3" height="13" rx="1.5" /><rect x="964" y="193" width="3" height="13" rx="1.5" /><rect x="969.5" y="193" width="3" height="13" rx="1.5" />
+  </g>
+  <rect x="975" y="193" width="3" height="13" rx="1.5" fill="#F59E0B" />
+  <rect x="980.5" y="193" width="3" height="13" rx="1.5" fill="#F59E0B" />
+  <text x="1048" y="204" text-anchor="end" fill="#F59E0B" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">11d left</text>
+
+  <!-- Terminal Footer -->
+  <path d="M 599 228 H 1065 V 292 A 9 9 0 0 1 1056 301 H 608 A 9 9 0 0 1 599 292 Z" fill="#08090A" />
+  <line x1="598" y1="228" x2="1066" y2="228" stroke="#FFFFFF" stroke-opacity="0.07" />
+  <text x="616" y="254" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
+    <tspan fill="#62666D">$</tspan><tspan fill="#EDEDEF"> koru check https://api.acme.dev/health --json</tspan>
+  </text>
+  <text x="616" y="276" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
+    <tspan fill="#8A8F98">{"status":</tspan><tspan fill="#10B981">"UP"</tspan><tspan fill="#8A8F98">,"statusCode":200,"latencyMs":11.42}</tspan>
+  </text>
+</svg>

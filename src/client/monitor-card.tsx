@@ -1,4 +1,4 @@
-// Renders a monitor endpoint as a high-density tactile grid tile with sparkline and quick actions.
+// Renders a monitor endpoint as a high-density tactile grid tile with quick actions.
 import { Check, Play } from 'lucide-react';
 import {
   computeTimeWeightedUptimePct,
@@ -29,6 +29,13 @@ export function MonitorCard(props: {
   const cleanTarget = formatCleanTarget(monitor.config);
   const uptime = computeTimeWeightedUptimePct(monitor.dailyRollups);
 
+  const uptimeColorClass =
+    visualState === 'DOWN'
+      ? 'text-[#EF4444]'
+      : visualState === 'DEGRADED'
+        ? 'text-[#F59E0B]'
+        : 'text-[#8A8F98]';
+
   return (
     <div
       role="option"
@@ -57,37 +64,38 @@ export function MonitorCard(props: {
           props.onSelect(monitor.key);
         }
       }}
-      className={`group relative flex flex-col justify-between rounded-[8px] border p-3.5 transition-all cursor-pointer select-none ${
+      className={`group relative flex flex-col justify-between rounded-[8px] border p-3.5 transition-[border-color,background-color] duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
         props.isSelected
-          ? 'border-white/30 bg-[#141518] shadow-lg'
+          ? 'border-white/30 bg-[#141518]'
           : props.isChecked
-            ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+            ? 'border-white/25 bg-white/[0.04]'
             : 'border-white/[0.07] bg-[#0F1012] hover:border-white/[0.14] hover:bg-[#141518]/60'
       } ${props.isFlashed ? 'animate-check-flash' : ''}`}
     >
       {/* Top Header: Checkbox + Status Dot + Project + Protocol */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {props.onToggleCheck !== undefined ? (
             <button
               type="button"
               title="Select monitor (or Ctrl/Shift+Click card)"
+              aria-pressed={props.isChecked}
               onClick={(e) => {
                 e.stopPropagation();
                 props.onToggleCheck?.(monitor.key, e.shiftKey);
               }}
               aria-label={`Select ${monitor.name}`}
-              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-all ${
+              className={`pressable flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
                 props.isChecked
-                  ? 'border-emerald-400 bg-emerald-400 text-[#08090A] shadow-[0_0_8px_rgba(52,211,153,0.35)]'
-                  : 'border-white/35 bg-white/[0.05] text-transparent group-hover:border-white/60 hover:!border-emerald-400 hover:!bg-emerald-400/15'
+                  ? 'border-[#EDEDEF] bg-[#EDEDEF] text-[#08090A]'
+                  : 'border-white/25 bg-white/[0.03] text-transparent group-hover:border-white/50 hover:!border-white/75'
               }`}
             >
               <Check className="h-3.5 w-3.5 stroke-[3]" />
             </button>
           ) : null}
 
-          <StatusDot state={visualState} />
+          <StatusDot state={visualState} pulse={visualState === 'DOWN'} />
 
           <span className="truncate text-[11px] font-medium text-[#8A8F98]">
             {monitor.project}
@@ -102,7 +110,7 @@ export function MonitorCard(props: {
         <h3 className="truncate text-[13.5px] font-semibold text-[#EDEDEF] group-hover:text-white">
           {monitor.name}
         </h3>
-        <p className="truncate font-mono-tabular text-[11.5px] text-[#62666D]">
+        <p className="truncate font-mono-tabular text-[11.5px] text-[#7A8089]">
           {cleanTarget}
         </p>
       </div>
@@ -118,8 +126,8 @@ export function MonitorCard(props: {
           <span className="text-[#EDEDEF]">
             {formatLatencyMs(monitor.latestLatencyMs)}
           </span>
-          <span className="text-[#62666D]">·</span>
-          <span className="text-emerald-400">{formatUptimePct(uptime)}</span>
+          <span className="text-[#7A8089]">·</span>
+          <span className={uptimeColorClass}>{formatUptimePct(uptime)}</span>
         </div>
 
         {props.onRunCheck !== undefined ? (
@@ -130,7 +138,8 @@ export function MonitorCard(props: {
               props.onRunCheck?.(monitor.key);
             }}
             title="Run probe now"
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-white/[0.06] hover:text-[#EDEDEF]"
+            aria-label={`Run probe for ${monitor.name}`}
+            className="hover-reveal pressable inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:bg-white/[0.06] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <Play className="h-3 w-3" />
           </button>

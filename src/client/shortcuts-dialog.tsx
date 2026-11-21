@@ -1,6 +1,6 @@
 // Renders the keyboard shortcut cheat sheet modal triggered by pressing '?'.
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMonitorStore } from './monitor-store.tsx';
 
 const SHORTCUT_GROUPS = [
@@ -43,11 +43,16 @@ const SHORTCUT_GROUPS = [
 
 export function ShortcutsDialog() {
   const { isShortcutsOpen, setShortcutsOpen } = useMonitorStore();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isShortcutsOpen) {
       return;
     }
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    window.requestAnimationFrame(() => closeButtonRef.current?.focus());
+
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -55,7 +60,10 @@ export function ShortcutsDialog() {
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      previousFocusRef.current?.focus();
+    };
   }, [isShortcutsOpen, setShortcutsOpen]);
 
   if (!isShortcutsOpen) {
@@ -68,20 +76,22 @@ export function ShortcutsDialog() {
         type="button"
         aria-label="Close keyboard shortcuts"
         onClick={() => setShortcutsOpen(false)}
-        className="fixed inset-0 bg-black/65 backdrop-blur-[1px]"
+        className="surface-backdrop fixed inset-0 bg-black/65 backdrop-blur-[1px]"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
-        className="relative z-10 w-full max-w-[480px] rounded-[6px] border border-white/[0.1] bg-[#0F1012] p-4 text-[#EDEDEF]"
+        className="surface-popover surface-elevated-glass relative z-10 w-full max-w-[480px] rounded-[6px] border border-white/[0.1] p-4 text-[#EDEDEF]"
       >
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <h2 className="text-[13.5px] font-semibold">Keyboard Shortcuts</h2>
           <button
+            ref={closeButtonRef}
             type="button"
+            aria-label="Close keyboard shortcuts"
             onClick={() => setShortcutsOpen(false)}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF]"
+            className="pressable inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#8A8F98] hover:bg-[#141518] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <X className="h-4 w-4" />
           </button>

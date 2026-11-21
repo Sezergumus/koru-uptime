@@ -13,7 +13,13 @@ export type StorageErrorCode =
   | 'MONITOR_NOT_FOUND'
   | 'MONITOR_INACTIVE'
   | 'INVALID_TRANSITION'
-  | 'SOURCE_CONFLICT';
+  | 'SOURCE_CONFLICT'
+  | 'SECRET_KEY_INVALID'
+  | 'SECRET_DECRYPT_FAILED'
+  | 'ENV_REFERENCE_UNRESOLVED'
+  | 'CHANNEL_NOT_FOUND'
+  | 'OUTBOX_NOT_FOUND'
+  | 'USER_NOT_FOUND';
 
 export class StorageError extends Error {
   readonly code: StorageErrorCode;

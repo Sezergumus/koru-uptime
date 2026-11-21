@@ -109,17 +109,17 @@ function EndpointCompareCard(props: {
   return (
     <div
       className={`flex flex-col rounded-[10px] border border-white/[0.08] border-t-2 bg-[#0F1012] p-5 space-y-5 ${
-        isA ? 'border-t-cyan-400/80' : 'border-t-emerald-400/80'
+        isA ? 'border-t-white/60' : 'border-t-[#6366F1]/80'
       }`}
     >
       {/* Selector Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] border font-mono-tabular text-[11.5px] font-bold ${
+            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] border font-mono-tabular text-[11.5px] font-semibold ${
               isA
-                ? 'border-cyan-400/30 bg-cyan-400/15 text-cyan-300'
-                : 'border-emerald-400/30 bg-emerald-400/15 text-emerald-300'
+                ? 'border-white/25 bg-white/10 text-[#EDEDEF]'
+                : 'border-[#6366F1]/35 bg-[#6366F1]/15 text-[#A5B4FC]'
             }`}
           >
             {side}
@@ -139,16 +139,16 @@ function EndpointCompareCard(props: {
 
       {/* Endpoint Identity */}
       <div className="space-y-1.5">
-        <h2 className="truncate text-[18px] font-semibold tracking-tight text-[#EDEDEF]">
+        <h2 className="heading-display truncate text-[18px] font-semibold text-[#EDEDEF]">
           {monitor.name}
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#8A8F98]">
           <ProtocolBadge protocol={monitor.config.type} />
           <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.06] bg-white/[0.03] px-1.5 py-0.5 text-[11px]">
-            <FolderGit2 className="h-3 w-3 text-[#62666D]" />
+            <FolderGit2 className="h-3 w-3 text-[#7A8089]" />
             <span>{monitor.project}</span>
           </span>
-          <span className="truncate font-mono-tabular text-[11.5px] text-[#62666D]">
+          <span className="truncate font-mono-tabular text-[11.5px] text-[#7A8089]">
             {formatMonitorTarget(monitor.config)}
           </span>
         </div>
@@ -164,7 +164,7 @@ function EndpointCompareCard(props: {
           {uptimeDiff !== null && Math.abs(uptimeDiff) >= 0.01 ? (
             <div
               className={`mt-0.5 font-mono-tabular text-[11px] ${
-                uptimeDiff > 0 ? 'text-emerald-400' : 'text-[#62666D]'
+                uptimeDiff > 0 ? 'text-[#EDEDEF]' : 'text-[#7A8089]'
               }`}
             >
               {uptimeDiff > 0
@@ -172,7 +172,7 @@ function EndpointCompareCard(props: {
                 : `${uptimeDiff.toFixed(2)}%`}
             </div>
           ) : (
-            <div className="mt-0.5 text-[11px] text-[#62666D]">Matched</div>
+            <div className="mt-0.5 text-[11px] text-[#7A8089]">Matched</div>
           )}
         </div>
 
@@ -184,11 +184,7 @@ function EndpointCompareCard(props: {
           {latencyDiff !== null && Math.abs(latencyDiff) >= 1 ? (
             <div
               className={`mt-0.5 font-mono-tabular text-[11px] ${
-                latencyDiff > 0
-                  ? isA
-                    ? 'text-cyan-400'
-                    : 'text-emerald-400'
-                  : 'text-[#62666D]'
+                latencyDiff > 0 ? 'text-[#EDEDEF]' : 'text-[#7A8089]'
               }`}
             >
               {latencyDiff > 0
@@ -196,7 +192,7 @@ function EndpointCompareCard(props: {
                 : `${Math.abs(Math.round(latencyDiff))}ms slower`}
             </div>
           ) : (
-            <div className="mt-0.5 text-[11px] text-[#62666D]">Equal speed</div>
+            <div className="mt-0.5 text-[11px] text-[#7A8089]">Equal speed</div>
           )}
         </div>
 
@@ -205,7 +201,7 @@ function EndpointCompareCard(props: {
           <div className="mt-1 font-mono-tabular text-[18px] font-semibold text-[#EDEDEF]">
             {formatLatencyMs(monitor.hourlyP95Ms)}
           </div>
-          <div className="mt-0.5 font-mono-tabular text-[11px] text-[#62666D]">
+          <div className="mt-0.5 font-mono-tabular text-[11px] text-[#7A8089]">
             Every {monitor.intervalSeconds}s
           </div>
         </div>
@@ -226,16 +222,16 @@ function EndpointCompareCard(props: {
         <button
           type="button"
           onClick={() => props.onRunCheck(monitor.key)}
-          className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[12.5px] font-medium text-[#EDEDEF] hover:border-white/[0.2]"
+          className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.1] bg-[#141518] px-3 text-[12.5px] font-medium text-[#EDEDEF] hover:border-white/[0.2] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
         >
-          <Play className="h-3.5 w-3.5 text-emerald-400" />
+          <Play className="h-3.5 w-3.5 text-[#EDEDEF]" />
           <span>Run probe</span>
         </button>
 
         <button
           type="button"
           onClick={() => props.onInspect(monitor.key)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-[#8A8F98] transition-colors hover:text-[#EDEDEF]"
+          className="pressable inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
         >
           <span>Inspect endpoint</span>
           <ExternalLink className="h-3.5 w-3.5" />
@@ -437,16 +433,16 @@ export function ComparePage() {
           <button
             type="button"
             onClick={() => navigate('/monitors')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0F1012] px-3 text-[12.5px] font-medium text-[#8A8F98] transition-colors hover:border-white/[0.16] hover:text-[#EDEDEF]"
+            className="pressable inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0F1012] px-3 text-[12.5px] font-medium text-[#8A8F98] hover:border-white/[0.16] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Monitors</span>
           </button>
 
-          <span className="text-[#62666D]">/</span>
+          <span className="text-[#7A8089]">/</span>
 
           <div>
-            <h1 className="text-[17px] font-semibold tracking-tight text-[#EDEDEF]">
+            <h1 className="heading-display text-[17px] font-semibold text-[#EDEDEF]">
               Side-by-Side Comparison
             </h1>
           </div>
@@ -456,7 +452,7 @@ export function ComparePage() {
           <button
             type="button"
             onClick={() => setPair(monitorB.key, monitorA.key)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0F1012] px-3 text-[12.5px] text-[#8A8F98] transition-colors hover:border-white/[0.16] hover:text-[#EDEDEF]"
+            className="pressable inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0F1012] px-3 text-[12.5px] text-[#8A8F98] hover:border-white/[0.16] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
             <span>Swap A / B</span>
@@ -470,7 +466,7 @@ export function ComparePage() {
                 runCheckNow(monitorB.key);
               }
             }}
-            className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#EDEDEF] px-3.5 text-[12.5px] font-medium text-[#08090A] transition-opacity hover:opacity-90"
+            className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#EDEDEF] px-3.5 text-[12.5px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
           >
             <Play className="h-3.5 w-3.5" />
             <span>Run both probes</span>
@@ -527,11 +523,11 @@ export function ComparePage() {
                           ? `${formatUtcDateShort(hoveredBucketStart)} · `
                           : ''}
                         Hour {hoveredHourIdx + 1}/{chart.count}:{' '}
-                        <span className="text-cyan-400">
+                        <span className="text-[#EDEDEF]">
                           A {formatLatencyMs(activeHoverCoordA.val)}
                         </span>{' '}
                         vs{' '}
-                        <span className="text-emerald-400">
+                        <span className="text-[#A5B4FC]">
                           B {formatLatencyMs(activeHoverCoordB.val)}
                         </span>{' '}
                         · Δ{' '}
@@ -551,13 +547,13 @@ export function ComparePage() {
                 </div>
 
                 <div className="flex items-center gap-4 text-[12px]">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-cyan-300">
-                    <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />A ·{' '}
-                    {monitorA.name}
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDEF]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#EDEDEF]" />A
+                    · {monitorA.name}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                    B · {monitorB.name}
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#A5B4FC]">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#818CF8]" />B
+                    · {monitorB.name}
                   </span>
                 </div>
               </div>
@@ -576,24 +572,24 @@ export function ComparePage() {
                       <linearGradient id="cmpGradA" x1="0" y1="0" x2="0" y2="1">
                         <stop
                           offset="0%"
-                          stopColor="#38BDF8"
-                          stopOpacity="0.18"
+                          stopColor="#EDEDEF"
+                          stopOpacity="0.14"
                         />
                         <stop
                           offset="100%"
-                          stopColor="#38BDF8"
+                          stopColor="#EDEDEF"
                           stopOpacity="0.0"
                         />
                       </linearGradient>
                       <linearGradient id="cmpGradB" x1="0" y1="0" x2="0" y2="1">
                         <stop
                           offset="0%"
-                          stopColor="#34D399"
-                          stopOpacity="0.18"
+                          stopColor="#818CF8"
+                          stopOpacity="0.16"
                         />
                         <stop
                           offset="100%"
-                          stopColor="#34D399"
+                          stopColor="#818CF8"
                           stopOpacity="0.0"
                         />
                       </linearGradient>
@@ -629,8 +625,8 @@ export function ComparePage() {
                     <path
                       d={chart.lineA}
                       fill="none"
-                      stroke="#38BDF8"
-                      strokeWidth="2"
+                      stroke="#EDEDEF"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -640,8 +636,8 @@ export function ComparePage() {
                     <path
                       d={chart.lineB}
                       fill="none"
-                      stroke="#34D399"
-                      strokeWidth="2"
+                      stroke="#818CF8"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -663,7 +659,7 @@ export function ComparePage() {
                           cx={activeHoverCoordA.x}
                           cy={activeHoverCoordA.y}
                           r="4"
-                          fill="#38BDF8"
+                          fill="#EDEDEF"
                           stroke="#08090A"
                           strokeWidth="1.5"
                         />
@@ -671,7 +667,7 @@ export function ComparePage() {
                           cx={activeHoverCoordB.x}
                           cy={activeHoverCoordB.y}
                           r="4"
-                          fill="#34D399"
+                          fill="#818CF8"
                           stroke="#08090A"
                           strokeWidth="1.5"
                         />
@@ -679,29 +675,49 @@ export function ComparePage() {
                     ) : null}
                   </svg>
 
-                  {/* Accessible interactive column hit targets */}
+                  {/* Continuous 1:1 pointer scrubbing + keyboard column targets */}
                   <div
                     className="absolute inset-0 grid"
                     style={{
                       gridTemplateColumns: `repeat(${chart.count}, minmax(0, 1fr))`,
                     }}
+                    onPointerMove={(event) => {
+                      if (
+                        event.pointerType === 'touch' &&
+                        event.buttons === 0
+                      ) {
+                        return;
+                      }
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      if (rect.width <= 0 || chart.count === 0) {
+                        return;
+                      }
+                      const ratio = Math.min(
+                        1,
+                        Math.max(0, (event.clientX - rect.left) / rect.width),
+                      );
+                      const idx = Math.min(
+                        chart.count - 1,
+                        Math.round(ratio * (chart.count - 1)),
+                      );
+                      setHoveredHourIdx(idx);
+                    }}
+                    onPointerLeave={() => setHoveredHourIdx(null)}
                   >
                     {chart.ptsA.map((pt, idx) => (
                       <button
                         key={pt.colId}
                         type="button"
-                        onMouseEnter={() => setHoveredHourIdx(idx)}
-                        onMouseLeave={() => setHoveredHourIdx(null)}
                         onFocus={() => setHoveredHourIdx(idx)}
                         onBlur={() => setHoveredHourIdx(null)}
                         aria-label={`Compare hour ${idx + 1}`}
-                        className="h-full w-full bg-transparent focus:outline-none"
+                        className="h-full w-full bg-transparent focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30"
                       />
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-1 flex items-center justify-between font-mono-tabular text-[11px] text-[#62666D]">
+                <div className="mt-1 flex items-center justify-between font-mono-tabular text-[11px] text-[#7A8089]">
                   <span>24h ago</span>
                   <span>Shared Y Peak: {Math.round(chart.maxLatency)}ms</span>
                   <span>Now</span>
@@ -721,11 +737,11 @@ export function ComparePage() {
             <div className="divide-y divide-white/[0.05] text-[12.5px]">
               <div className="grid grid-cols-12 bg-[#08090A]/60 px-5 py-2.5 text-[11.5px] font-medium text-[#8A8F98]">
                 <span className="col-span-4">Metric</span>
-                <span className="col-span-3 text-cyan-300">
+                <span className="col-span-3 text-[#EDEDEF]">
                   A · {monitorA.name}
                 </span>
                 <span className="col-span-2 text-center">Delta</span>
-                <span className="col-span-3 text-right text-emerald-300">
+                <span className="col-span-3 text-right text-[#A5B4FC]">
                   B · {monitorB.name}
                 </span>
               </div>

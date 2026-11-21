@@ -1,7 +1,7 @@
-// Implements koru run: sync YAML, own the data directory, and stream sanitized console events.
+// Implements koru run: sync YAML, own the data directory, deliver notifications, and stream console events.
 import { once } from 'node:events';
 import { ConfigError } from '../core/config.ts';
-import { syncYamlMonitors } from '../core/configSync.ts';
+import { syncYamlConfiguration } from '../core/configSync.ts';
 import { openDatabase } from '../core/db.ts';
 import {
   bindProcessSignals,
@@ -10,6 +10,10 @@ import {
   MonitoringEngine,
 } from '../core/engine.ts';
 import { EngineError } from '../core/engineError.ts';
+import {
+  NotificationDispatcher,
+  resolveRuntimeMonitor,
+} from '../core/notifier.ts';
 import { StorageError } from '../core/storageError.ts';
 import type { Retention } from '../shared/rollupTypes.ts';
 import {
@@ -17,6 +21,7 @@ import {
   readConfigFile,
   reportConfigIssues,
 } from './configFile.ts';
+import { resolveCommandEnvironment } from './envFile.ts';
 
 type Writer = { write(chunk: string): unknown };
 type SignalSource = Parameters<typeof bindProcessSignals>[1];
@@ -72,11 +77,28 @@ export async function runContinuous(
 ): Promise<number> {
   const stdout = dependencies.stdout ?? process.stdout;
   const stderr = dependencies.stderr ?? process.stderr;
-  const environment = dependencies.environment ?? process.env;
   const now = dependencies.now ?? (() => new Date());
   const { options, values } = parseConfigOptions('run', args, {
     'data-dir': { type: 'string' },
+    'env-file': { type: 'string' },
+    'log-level': { type: 'string' },
+    quiet: { type: 'boolean' },
   });
+  const envFile =
+    typeof values['env-file'] === 'string' && values['env-file'] !== ''
+      ? values['env-file']
+      : undefined;
+  const environment = resolveCommandEnvironment({
+    ...(envFile !== undefined ? { envFile, hasExplicitEnvFile: true } : {}),
+    injectedEnvironment: dependencies.environment,
+  });
+  const logLevelRaw =
+    values.quiet === true
+      ? 'warn'
+      : typeof values['log-level'] === 'string' && values['log-level'] !== ''
+        ? values['log-level']
+        : (environment.LOG_LEVEL ?? 'info');
+  const quietChecks = logLevelRaw === 'warn' || logLevelRaw === 'error';
   const dataDirectory =
     typeof values['data-dir'] === 'string' && values['data-dir'] !== ''
       ? values['data-dir']
@@ -100,7 +122,7 @@ export async function runContinuous(
 
   let config: Awaited<ReturnType<typeof readConfigFile>>;
   try {
-    config = await readConfigFile(options.configPath);
+    config = await readConfigFile(options.configPath, 'run');
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     reportConfigIssues(error, json, stdout, stderr);
@@ -114,32 +136,52 @@ export async function runContinuous(
     fail(error);
     return EXIT_FAILURE;
   }
-  let summary: ReturnType<typeof syncYamlMonitors>;
+  let syncResult: ReturnType<typeof syncYamlConfiguration>;
   try {
-    summary = syncYamlMonitors(storage, config.monitors);
+    syncResult = syncYamlConfiguration(storage, config, {
+      env: environment,
+      secretKey: environment.KORU_SECRET_KEY,
+    });
   } catch (error) {
     storage.close();
+    if (error instanceof ConfigError) {
+      reportConfigIssues(error, json, stdout, stderr);
+      return EXIT_CONFIGURATION;
+    }
     fail(error);
-    return error instanceof StorageError && error.code === 'SOURCE_CONFLICT'
+    return error instanceof StorageError &&
+      (error.code === 'SOURCE_CONFLICT' || error.code === 'SECRET_KEY_INVALID')
       ? EXIT_CONFIGURATION
       : EXIT_FAILURE;
   }
+  const { summary, secretKey } = syncResult;
 
-  // The engine owns the storage handle from here and closes it on shutdown.
   let engine: MonitoringEngine;
   try {
-    engine = new MonitoringEngine(
-      storage,
-      engineOptions(dependencies.engine, config.retention),
-    );
+    engine = new MonitoringEngine(storage, {
+      ...engineOptions(dependencies.engine, config.retention),
+      closeStorageOnShutdown: false,
+      resolveMonitor: (monitor) =>
+        resolveRuntimeMonitor(storage, monitor, secretKey),
+    });
   } catch (error) {
     storage.close();
     fail(error);
     return EXIT_FAILURE;
   }
 
+  const notifier = new NotificationDispatcher(storage, {
+    ...(secretKey ? { secretKey } : {}),
+    demoMode: environment.DEMO_MODE === 'true',
+    consoleWriter: stdout,
+  });
+  notifier.on('error', (error) => {
+    fail(error);
+  });
+
   let failed = false;
   engine.on('check', ({ key, result }) => {
+    if (quietChecks) return;
     log({
       event: 'check',
       key,
@@ -164,6 +206,9 @@ export async function runContinuous(
       reason: incident.resolutionReason,
     });
   });
+  engine.on('outboxEnqueued', () => {
+    notifier.wake();
+  });
   engine.on('failure', (error: EngineEvents['failure'][0]) => {
     failed = true;
     fail(error);
@@ -176,6 +221,8 @@ export async function runContinuous(
   const stopped = once(engine, 'stopped');
   try {
     engine.start();
+    notifier.start();
+    notifier.wake();
     log({
       event: 'started',
       monitors: config.monitors.length,
@@ -193,6 +240,8 @@ export async function runContinuous(
       failed = true;
       if (!engine.failure) fail(error);
     });
+    await notifier.stop().catch(() => undefined);
+    storage.close();
   }
   log({ event: 'stopped', failed: failed ? 1 : 0 });
   return failed ? EXIT_FAILURE : 0;

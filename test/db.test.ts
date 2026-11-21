@@ -42,7 +42,7 @@ test('file-backed connections apply and retain the required SQLite settings', (t
   applyMigrations(db);
   db.close();
   const storage = fixture.open();
-  assert.equal(storage.schemaVersion, 2);
+  assert.equal(storage.schemaVersion, 4);
   const check = new Database(storage.filename, { readonly: true });
   fixture.cleanup(() => check.close());
   assert.equal(check.pragma('auto_vacuum', { simple: true }), 2);
@@ -464,7 +464,7 @@ test('a second database owner fails before changing an existing schema', (t) => 
   assert.throws(() => openDatabase(fixture.directory), {
     code: 'DIRECTORY_LOCKED',
   });
-  assert.equal(db.schemaVersion, 2);
+  assert.equal(db.schemaVersion, 4);
   assert.equal(
     readFileSync(join(fixture.directory, ENGINE_LOCK_FILE), 'utf8'),
     lockBefore,

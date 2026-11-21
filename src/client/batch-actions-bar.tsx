@@ -1,4 +1,4 @@
-// Renders a floating bottom-center batch action bar when multiple monitors are selected.
+// Renders a floating bottom-center batch action bar centered within the monitor workspace column.
 import { Activity, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useMonitorStore } from './monitor-store.tsx';
 
@@ -20,12 +20,12 @@ export function BatchActionsBar(props: {
   const selectedArray = Array.from(selectedMonitorKeys);
 
   return (
-    <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-[8px] border border-white/[0.12] bg-[#141518]/95 px-4 py-2.5 shadow-[0_16px_36px_rgba(0,0,0,0.7)] backdrop-blur-md">
+    <div className="surface-float-up surface-elevated-glass absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[8px] border border-white/[0.12] px-4 py-2.5">
       <div className="flex items-center gap-2 border-r border-white/[0.08] pr-3 text-[13px]">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.1] font-mono-tabular text-[11px] font-semibold text-[#EDEDEF]">
           {count}
         </span>
-        <span className="font-medium text-[#EDEDEF]">
+        <span className="whitespace-nowrap font-medium text-[#EDEDEF]">
           {count === 1 ? 'monitor' : 'monitors'} selected
         </span>
       </div>
@@ -34,9 +34,9 @@ export function BatchActionsBar(props: {
         <button
           type="button"
           onClick={() => runBatchChecks(selectedArray)}
-          className="btn-tactile inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border border-white/[0.1] bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-[#EDEDEF] hover:border-white/[0.2]"
+          className="btn-tactile inline-flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-white/[0.1] bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-[#EDEDEF] hover:border-white/[0.2] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
         >
-          <Play className="h-3 w-3 text-emerald-400" />
+          <Play className="h-3 w-3 text-[#EDEDEF]" />
           <span>Run checks</span>
         </button>
 
@@ -48,7 +48,7 @@ export function BatchActionsBar(props: {
                 props.onCompare?.([selectedArray[0], selectedArray[1]]);
               }
             }}
-            className="inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border border-cyan-500/20 bg-cyan-500/10 px-3 text-[12.5px] font-medium text-cyan-400 hover:bg-cyan-500/20"
+            className="btn-tactile inline-flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-[5px] bg-[#EDEDEF] px-3 text-[12.5px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
           >
             <Activity className="h-3 w-3" />
             <span>Compare (2)</span>
@@ -58,7 +58,7 @@ export function BatchActionsBar(props: {
         <button
           type="button"
           onClick={() => toggleBatchPause(selectedArray, true)}
-          className="inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2.5 text-[12.5px] text-[#8A8F98] hover:bg-white/[0.04] hover:text-[#EDEDEF]"
+          className="pressable inline-flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2.5 text-[12.5px] text-[#8A8F98] hover:bg-white/[0.04] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
         >
           <Pause className="h-3 w-3" />
           <span>Pause</span>
@@ -67,7 +67,7 @@ export function BatchActionsBar(props: {
         <button
           type="button"
           onClick={() => toggleBatchPause(selectedArray, false)}
-          className="inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2.5 text-[12.5px] text-[#8A8F98] hover:bg-white/[0.04] hover:text-[#EDEDEF]"
+          className="pressable inline-flex h-7.5 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-white/[0.08] bg-[#0B0C0E] px-2.5 text-[12.5px] text-[#8A8F98] hover:bg-white/[0.04] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
         >
           <RotateCcw className="h-3 w-3" />
           <span>Resume</span>
@@ -78,7 +78,8 @@ export function BatchActionsBar(props: {
         type="button"
         onClick={clearMonitorSelection}
         title="Clear selection (Esc)"
-        className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:bg-white/[0.06] hover:text-[#EDEDEF]"
+        aria-label="Clear selection"
+        className="pressable ml-1 inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:bg-white/[0.06] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
       >
         <X className="h-3.5 w-3.5" />
       </button>

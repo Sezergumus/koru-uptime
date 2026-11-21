@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  buildKoruFaviconDataUri,
+  buildKoruFaviconSvg,
+  KORU_BRAND,
+  resolveStateHex,
+} from '../src/client/brand.ts';
+import {
   computeBucketUptimePct,
   computeCoverageGapSeconds,
   computeDegradedSharePct,
@@ -148,4 +154,20 @@ test('clean target formatter strips HTTP scheme noise and projects group multipl
     (m) => m.project === 'Storefront & Checkout',
   );
   assert.ok(storefrontPaths.length >= 4);
+});
+
+test('brand identity helpers encode semantic health state into SVG favicon URIs', () => {
+  assert.equal(KORU_BRAND.name, 'Koru');
+  assert.equal(KORU_BRAND.tagline, 'Quiet until something breaks.');
+
+  const upSvg = buildKoruFaviconSvg('UP');
+  const downSvg = buildKoruFaviconSvg('DOWN');
+  assert.ok(upSvg.includes(KORU_BRAND.spiralPath));
+  assert.ok(upSvg.includes(resolveStateHex('UP')));
+  assert.ok(downSvg.includes(resolveStateHex('DOWN')));
+  assert.notEqual(upSvg, downSvg);
+
+  const uri = buildKoruFaviconDataUri('DEGRADED');
+  assert.match(uri, /^data:image\/svg\+xml,/);
+  assert.ok(decodeURIComponent(uri).includes(resolveStateHex('DEGRADED')));
 });
