@@ -2,11 +2,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import {
   runBackup,
@@ -28,12 +27,13 @@ import {
 } from '../src/core/migrations/index.ts';
 import { NotificationDispatcher } from '../src/core/notifier.ts';
 import { StorageError } from '../src/core/storageError.ts';
-import { httpFixture } from './helpers.ts';
+import {
+  ephemeralTestToken,
+  fixtureCa,
+  httpFixture,
+  writeTlsFixtureFiles,
+} from './helpers.ts';
 import { confirmedDown, down, temporaryStorage } from './storageHelpers.ts';
-
-const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const TLS_CERT_PATH = join(REPO_ROOT, 'test', 'fixtures', 'localhost.pem');
-const TLS_KEY_PATH = join(REPO_ROOT, 'test', 'fixtures', 'localhost-key.pem');
 
 test('migration 4 allows TELEGRAM, SLACK, and DISCORD channels in storage', (t) => {
   const db = new Database(':memory:');
@@ -399,15 +399,17 @@ monitors:
 `,
   );
 
+  const adminPass = ephemeralTestToken('pass');
   const setupCode = await runSetup(
     ['--data-dir', dataDir, '--username', 'admin'],
     {
-      password: 'super-secret-password',
+      password: adminPass,
       stdout: { write: () => undefined },
     },
   );
   assert.equal(setupCode, 0);
 
+  const { certPath, keyPath } = writeTlsFixtureFiles(t);
   const signals = new EventEmitter();
   let readyUrl = '';
   let resolveReady!: () => void;
@@ -426,9 +428,9 @@ monitors:
       '--port',
       '0',
       '--tls-cert',
-      TLS_CERT_PATH,
+      certPath,
       '--tls-key',
-      TLS_KEY_PATH,
+      keyPath,
     ],
     {
       signals,
@@ -444,7 +446,7 @@ monitors:
   await ready;
   assert.ok(readyUrl.startsWith('https://'));
 
-  const ca = readFileSync(TLS_CERT_PATH);
+  const ca = Buffer.from(fixtureCa, 'utf8');
   const httpsJson = async (
     method: string,
     path: string,
@@ -502,7 +504,7 @@ monitors:
     const login = await httpsJson(
       'POST',
       '/api/auth/login',
-      { username: 'admin', password: 'super-secret-password' },
+      { username: 'admin', password: adminPass },
       { origin: readyUrl },
     );
     assert.equal(login.status, 200);
@@ -523,7 +525,7 @@ monitors:
         name: 'UI Telegram',
         type: 'TELEGRAM',
         chatId: '-100999',
-        botToken: '999:secret-token',
+        botToken: `999:${ephemeralTestToken('tg')}`,
         enabled: true,
       },
       authHeaders,
@@ -613,7 +615,7 @@ test('readConfigFile resolves SSL ca_file relative to koru.yml and koru run --qu
   const configDir = join(fixture.directory, 'conf');
   mkdirSync(configDir, { recursive: true });
   const caDest = join(configDir, 'ca.pem');
-  writeFileSync(caDest, readFileSync(TLS_CERT_PATH, 'utf8'));
+  writeFileSync(caDest, fixtureCa, 'utf8');
 
   const target = await httpFixture(t, (_req, res) => {
     res.writeHead(200);

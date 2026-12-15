@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { openDatabase } from '../src/core/db.ts';
 import { fastMonitor } from './engineHelpers.ts';
 import { FakeRuntime } from './fakeRuntime.ts';
-import { cli, httpFixture, tcpFixture } from './helpers.ts';
+import { cli, ephemeralTestToken, httpFixture, tcpFixture } from './helpers.ts';
 import {
   confirmedUp,
   monitorInput,
@@ -236,7 +236,7 @@ test('compiled serve serves dist/client SPA and authenticated API', async (t) =>
   const ready = new Promise<void>((r) => {
     resolveReady = r;
   });
-  const token = 'compiled-dist-token-1234';
+  const token = ephemeralTestToken('dist');
   const serve = serveModule.runServe(
     [
       '--config',

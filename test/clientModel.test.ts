@@ -90,7 +90,7 @@ test('public status snapshot strips private targets, internal IPs, ports, and he
   assert.equal(serialized.includes('10.0.'), false);
   assert.equal(serialized.includes('5432'), false);
   assert.equal(serialized.includes('6379'), false);
-  assert.equal(serialized.includes('hb_live_'), false);
+  assert.equal(serialized.includes('hb_example_'), false);
   assert.equal(serialized.includes('expected_status'), false);
 });
 
@@ -128,7 +128,7 @@ test('YAML, CLI check, and heartbeat curl generators produce valid developer sni
   assert.ok(curl);
   assert.match(
     curl.pingCommand,
-    /POST https:\/\/koru\.acme\.dev\/api\/heartbeat\/hb_live_/,
+    /POST https:\/\/koru\.acme\.dev\/api\/heartbeat\/hb_example_/,
   );
   assert.match(curl.failCommand, /\/fail$/);
 });

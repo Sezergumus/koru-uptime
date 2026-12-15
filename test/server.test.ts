@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { runServe } from '../src/cli/serve.ts';
 import { runSetup } from '../src/cli/setup.ts';
 import { runStatus } from '../src/cli/status.ts';
-import { httpFixture } from './helpers.ts';
+import { ephemeralTestToken, httpFixture } from './helpers.ts';
 import { nodeScript, temporaryStorage } from './storageHelpers.ts';
 
 test('koru serve enforces auth, Origin checks, YAML 409 guards, heartbeats, sanitized /status, and koru status', async (t) => {
@@ -52,11 +52,12 @@ monitors:
   );
 
   // First admin setup via local CLI.
+  const adminPass = ephemeralTestToken('admin');
   const setupOut: string[] = [];
   const setupCode = await runSetup(
     ['--data-dir', dataDir, '--username', 'admin'],
     {
-      password: 'super-secret-password',
+      password: adminPass,
       stdout: { write: (s) => setupOut.push(s) },
       stderr: { write: () => undefined },
     },
@@ -72,7 +73,8 @@ monitors:
     resolveReady = resolve;
   });
 
-  const apiToken = 'koru-ci-api-token-1234567890';
+  const apiToken = ephemeralTestToken('ci-api');
+  const apiSecret = ephemeralTestToken('query');
   const secretKey = randomBytes(32).toString('base64');
 
   const servePromise = runServe(
@@ -94,7 +96,7 @@ monitors:
       cookieSecure: false,
       environment: {
         KORU_SECRET_KEY: secretKey,
-        API_SECRET: 'top-secret-query-token',
+        API_SECRET: apiSecret,
         KORU_API_TOKEN: apiToken,
       },
       engine: { initialSpreadMs: 0, jitter: 0 },
@@ -125,7 +127,7 @@ monitors:
       },
       body: JSON.stringify({
         username: 'admin',
-        password: 'super-secret-password',
+        password: adminPass,
       }),
     });
     assert.equal(badOriginLogin.status, 403);
@@ -148,7 +150,7 @@ monitors:
       },
       body: JSON.stringify({
         username: 'admin',
-        password: 'super-secret-password',
+        password: adminPass,
       }),
     });
     assert.equal(loginRes.status, 200);
@@ -248,7 +250,7 @@ monitors:
       'yaml-api',
     ]);
     assert.ok(!pubText.includes('127.0.0.1'));
-    assert.ok(!pubText.includes('top-secret-query-token'));
+    assert.ok(!pubText.includes(apiSecret));
     assert.ok(!pubText.includes(createdBody.heartbeatToken ?? ''));
     assert.ok(!pubText.includes('yaml-private'));
 
@@ -301,7 +303,7 @@ monitors:
 
   // Verify heartbeat tokens and API secrets never appear in server access logs.
   const combinedLogs = logs.join('\n');
-  assert.ok(!combinedLogs.includes('top-secret-query-token'));
+  assert.ok(!combinedLogs.includes(apiSecret));
   assert.ok(!combinedLogs.includes('khb_invalid_token_xyz'));
   assert.match(combinedLogs, /\/api\/heartbeat\/\[REDACTED\]/);
 });
@@ -348,7 +350,7 @@ test('koru serve --headless serves JSON on /status and DEMO_MODE rejects mutatio
   const configPath = join(fixture.directory, 'koru.yml');
   writeFileSync(configPath, 'version: 1\nmonitors: []\n');
   await runSetup(['--data-dir', dataDir, '--username', 'admin'], {
-    password: 'demo-admin-password',
+    password: ephemeralTestToken('demo'),
     stdout: { write: () => undefined },
     stderr: { write: () => undefined },
   });
@@ -358,7 +360,7 @@ test('koru serve --headless serves JSON on /status and DEMO_MODE rejects mutatio
   const ready = new Promise<void>((r) => {
     resolveReady = r;
   });
-  const token = 'demo-api-token-123456';
+  const token = ephemeralTestToken('demo-api');
   const serve = runServe(
     [
       '--config',

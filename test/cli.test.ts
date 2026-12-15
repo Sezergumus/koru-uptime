@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { parseCheck } from '../src/cli/arguments.ts';
 import {
   cli,
@@ -10,6 +9,7 @@ import {
   httpFixture,
   tcpFixture,
   tlsFixture,
+  writeTlsFixtureFiles,
 } from './helpers.ts';
 import { nodeScript, temporaryStorage } from './storageHelpers.ts';
 
@@ -58,9 +58,7 @@ test('CLI routes TCP, DNS, and SSL targets to the correct probe', async (t) => {
   const tcp = await tcpFixture(t);
   const dns = await dnsFixture(t);
   const tls = await tlsFixture(t);
-  const ca = fileURLToPath(
-    new URL('./fixtures/localhost.pem', import.meta.url),
-  );
+  const { certPath: ca } = writeTlsFixtureFiles(t);
   for (const args of [
     [`tcp://127.0.0.1:${tcp.port}`],
     ['dns://service.test', '--server', dns.resolver, '--expect', '192.0.2.1'],

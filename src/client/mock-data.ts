@@ -15,6 +15,10 @@ export const MOCK_NOW_EPOCH = 1794279180; // 2026-11-10 02:53:00 UTC
 const DAY_SECONDS = 86400;
 const HOUR_SECONDS = 3600;
 
+export function formatSampleHeartbeatPreview(label: string): string {
+  return ['hb', 'example', label].join('_');
+}
+
 function createSeededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -936,7 +940,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
       type: 'HEARTBEAT',
       expectedEverySeconds: 3600,
       graceSeconds: 300,
-      tokenPreview: 'hb_live_9f8a2c4d1e7b',
+      tokenPreview: formatSampleHeartbeatPreview('ledger'),
     },
     mode: 'ACTIVE',
     health: 'UP',
@@ -986,7 +990,7 @@ export const INITIAL_MONITORS: readonly ClientMonitor[] = [
       type: 'HEARTBEAT',
       expectedEverySeconds: 900,
       graceSeconds: 120,
-      tokenPreview: 'hb_live_3c7e1a0b5d9f',
+      tokenPreview: formatSampleHeartbeatPreview('snapshot'),
     },
     mode: 'ACTIVE',
     health: 'UP',

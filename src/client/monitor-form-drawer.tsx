@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
 import { toKoruYamlSnippet } from './formatters.ts';
-import { INITIAL_MONITORS } from './mock-data.ts';
+import { formatSampleHeartbeatPreview, INITIAL_MONITORS } from './mock-data.ts';
 import { type MonitorFormDraft, useMonitorStore } from './monitor-store.tsx';
 import type { ClientMonitorConfig, ClientProtocol } from './types.ts';
 
@@ -225,7 +225,7 @@ export function MonitorFormDrawer() {
           tokenPreview:
             editingMonitor?.config.type === 'HEARTBEAT'
               ? editingMonitor.config.tokenPreview
-              : 'hb_live_7d4e9a1c8b2f',
+              : formatSampleHeartbeatPreview('preview'),
         };
     }
   }, [

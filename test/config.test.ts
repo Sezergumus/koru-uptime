@@ -6,6 +6,7 @@ import {
   MAX_CONFIG_BYTES,
   parseConfig,
 } from '../src/core/config.ts';
+import { ephemeralTestToken } from './helpers.ts';
 
 const VALID = `
 version: 1
@@ -111,7 +112,7 @@ test('an empty monitor list is valid and omitted sections use documented default
 });
 
 test('structural errors report paths without echoing values', () => {
-  const secret = 'super-secret-value';
+  const secret = ephemeralTestToken('cfg');
   const issues = issuesOf(`version: 2
 surprise: ${secret}
 defaults:
@@ -202,7 +203,7 @@ test('aliases, anchors, merge keys, tags, and multiple documents are rejected', 
 });
 
 test('syntax diagnostics never include source text', () => {
-  const secret = 'hunter2-password';
+  const secret = ephemeralTestToken('syntax');
   const issues = issuesOf(`version: 1\nmonitors: [${secret}: : :]\n"${secret}`);
   assert.ok(issues.length > 0);
   assert.ok(!JSON.stringify(issues).includes(secret));

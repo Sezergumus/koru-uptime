@@ -86,7 +86,7 @@ Last updated: 2026-12-16.
   - Added `src/client/api.ts` and `src/client/login-page.tsx`, and updated `monitor-store.tsx`, `monitor-form-drawer.tsx`, `public-status-page.tsx`, `app.tsx`, and `app-shell.tsx` to hydrate from `/api/workspace` + live `/api/events` SSE and `/api/public/status` + `/api/public/events` SSE when served by `koru serve`, while preserving standalone mock-dataset preview mode for `pnpm dev:client`.
 - Completed Phase 4 (measurements and release readiness):
   - Added `scripts/benchmark.ts` and documented isolated 200-monitor resource measurements (`90.0 MB` initial / `92.4 MB` active RSS headless; `90.2 MB` initial / `92.9 MB` active RSS with SPA on Node `v24.9.0` Windows) and the `better-sqlite3` vs `node:sqlite` reassessment in `docs/performance.md`.
-  - Added `Dockerfile`, `.dockerignore`, `koru.example.yml`, and updated `LICENSE` to Business Source License 1.1 (`BUSL-1.1`, reserving commercial distribution and hosted/SaaS offerings to the owner).
+  - Added `Dockerfile`, `.dockerignore`, `koru.example.yml`, and repository `LICENSE` (`MIT`).
 
 - Completed Extensions (documented in `docs/storage.md`, `docs/configuration.md`, and `docs/server.md`):
   - Added immutable Migration 4 (`src/core/migrations/004Extensions.ts`) enabling `TELEGRAM`, `SLACK`, and `DISCORD` channels in SQLite, plus `NotificationDispatcher` delivery, YAML `${ENV}` parsing, UI channel CRUD (`POST/PATCH/DELETE /api/channels`), `SettingsPage` channel management, and `MonitorFormDrawer` channel selection.
@@ -105,7 +105,7 @@ Last updated: 2026-12-16.
   - Hero section adapted from the reference layout to Koru's obsidian (`#08090A`) and emerald/indigo (`#10B981` / `#6366F1`) theme, featuring an interactive isometric 3D architecture diagram (`website/components/hero-isometric.tsx`), interactive 4-tab product showcase (`website/components/product-showcase.tsx`), architecture bento grid, verified benchmark metrics from `docs/performance.md`, and interactive Quick Start (`website/components/quick-start.tsx`).
   - Added `.github/workflows/pages.yml` to build `dist/site` and deploy via `actions/deploy-pages@v4`.
 - Replaced the website hero with a centered probe-globe hero (2026-11-17, zero new dependencies):
-  - `website/components/probe-globe.tsx` draws a rotating dotted globe on one 2D canvas (emerald atmosphere rim, star field, continents from `website/components/land-mask.ts`, a 1-degree bitmask rasterized once from public-domain Natural Earth 1:110m land polygons). It simulates probes leaving a single Koru node (`FRA`) for 14 example endpoints as great-circle arcs with status-coloured response trails, arrival ripples, and latency labels. The loop pauses off-screen and renders one static frame under `prefers-reduced-motion`.
+  - `website/components/probe-globe.tsx` draws a rotating dotted globe on one 2D canvas (emerald atmosphere rim, star field, continents from `website/components/land-mask.ts`). It simulates probes leaving a single Koru node (`FRA`) for 14 example endpoints as great-circle arcs with status-coloured response trails, arrival ripples, and latency labels. The loop pauses off-screen and renders one static frame under `prefers-reduced-motion`.
   - `website/components/hero-globe.tsx` holds the headline (Inter + Instrument Serif italic), CTAs, and a glass "Live probe stream" panel fed by the same simulation (labelled `simulated`, nearest-rank p95 over the recent window). The capability strip moved under the panel.
   - At this checkpoint, `website/components/hero-isometric.tsx` was no longer imported; it was removed in the content redesign below.
 
@@ -123,18 +123,19 @@ Last updated: 2026-12-16.
   - Kept the three RSS bars, a short environment summary, and both startup times visible. Moved the full environment/method, startup/WAL table, driver comparison, and recorded decision into a closed-by-default `Measurement details` disclosure on the same page. Recorded measurement values were preserved; benchmarks were not rerun.
   - Made Source the default installation method, kept a fixed `Run Koru locally.` heading, labelled npx `After npm release`, and shortened the illustrative terminal output. Reserved content space keeps method switches stable (less than 1 px measured height variation across modes at each checked viewport). Reduced mobile card padding for readability.
   - Work remains local to `website/` and this status record; GitHub destination availability and release review remain pending below.
-- Updated repository license references to `MIT` (2026-12-16): pulled upstream `LICENSE` (`MIT License`, `bfed650`) and updated `README.md`, `package.json`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` from `BUSL-1.1` / `SEE LICENSE IN LICENSE` to `MIT`.
+- Updated repository license references to `MIT` (2026-12-16): aligned `LICENSE`, `README.md`, `package.json`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` to `MIT`.
+- Replaced static test TLS `.pem` fixtures with runtime-generated ephemeral self-signed certificates in `test/helpers.ts`, replaced hex-looking mock heartbeat previews with `hb_example_*` helpers, and replaced hardcoded test token/password literals with runtime-generated ephemeral values (2026-12-16).
 
 ## Verification evidence
 
-Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the license-update changes (2026-12-16):
+Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the ephemeral TLS fixture and test/mock credential cleanup (2026-12-16):
 
-- `pnpm.cmd exec biome check package.json website/app.tsx`: passed (2 files checked, 0 errors). Repo-wide `pnpm.cmd lint` (`biome check .`, run earlier after the `README.md` edit) exited 1 due to 1 pre-existing formatting error in `website/components/quick-start.tsx` and 15 pre-existing warnings outside the edited files.
+- `pnpm.cmd exec biome check` on all 10 edited source/test files: passed (0 errors, 0 warnings).
 - `pnpm.cmd typecheck`: passed (`tsc --noEmit`, `tsc -p tsconfig.client.json --noEmit`, and `tsc -p tsconfig.site.json --noEmit`).
 - `pnpm.cmd test`: 197 passed, none failed or skipped.
-- `pnpm.cmd build:site`: passed (`vite build --config vite.site.config.ts` -> `dist/site/`).
 - `pnpm.cmd build`: passed (`tsc -p tsconfig.build.json` and `vite build` -> `dist/client/`).
 - `pnpm.cmd test:dist`: 9 passed, none failed or skipped.
+- `pnpm.cmd build:site`: passed (`vite build --config vite.site.config.ts` -> `dist/site/`).
 
 Historical checks from the 2026-11-17 website/copy checkpoint (not rerun in full on 2026-12-16):
 

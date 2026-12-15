@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cli } from './helpers.ts';
+import { cli, ephemeralTestToken } from './helpers.ts';
 import { nodeScript, temporaryStorage } from './storageHelpers.ts';
 
 const VALID = `version: 1
@@ -38,7 +38,7 @@ test('validate accepts a valid file in human and JSON form', async (t) => {
 });
 
 test('validate reports invalid files with exit 2 and never echoes values', async (t) => {
-  const secret = 'literal-secret-value';
+  const secret = ephemeralTestToken('val');
   const { path } = configFile(
     t,
     `version: 1
