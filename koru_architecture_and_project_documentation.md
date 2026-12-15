@@ -14,7 +14,7 @@ Koru is a self-hosted, single-process monitoring engine with SQLite storage, a C
 | Phase 3           | React/Vite UI, private/public SSE, sanitized status page                                       | Keyboard/accessibility checks; live-update performance with 200 monitors   |
 | Phase 4           | Extensions and reassessment of `node:sqlite`                                                   | Written compatibility and resource measurements                            |
 
-No runtime dependencies are needed for the first delivery. `better-sqlite3`, `yaml`, `express`, and `nodemailer` are installed for their respective features. The repository uses Business Source License 1.1 (`LICENSE`), granting free internal/self-hosted use while reserving commercial distribution and hosted/SaaS rights to the owner.
+No runtime dependencies are needed for the first delivery. `better-sqlite3`, `yaml`, `express`, and `nodemailer` are installed for their respective features. The repository is licensed under the MIT License (`LICENSE`).
 
 Delivered: Phase 1 (probes, `koru check`, SQLite storage/ownership, scheduler/anti-flapping/write-buffer engine, roll-ups/maintenance, YAML loader/sync, `koru validate`, `koru run`), Phase 2 (`notification_outbox` migration 3, AES-256-GCM secret storage via `KORU_SECRET_KEY`, console/webhook/SMTP delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, and `koru status`), Phase 3 (live React/Vite SPA hydration, session auth, private/public SSE, and sanitized `/status`), and Phase 4 (200-monitor resource measurements and `node:sqlite` reassessment in [performance](docs/performance.md)).
 
@@ -176,6 +176,6 @@ Maintained Node LTS versions are the support policy. Current baseline is Node >=
 
 Required checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:dist`. Probe tests use loopback HTTP, TCP, UDP DNS and TLS servers, including failure, timeout, cancellation, assertion, redaction, and resource-cleanup cases. Fixtures must not require an internet service, external openssl binary, or the machine's DNS. Test both native source execution and compiled CLI behavior. CI installs with `--frozen-lockfile`.
 
-Source-available license is `BUSL-1.1` (`LICENSE`, reserving commercial distribution and hosted/SaaS rights to the project owner). No publication, deployment, or remote push is performed automatically.
+License is `MIT` (`LICENSE`). No publication, deployment, or remote push is performed automatically.
 
 Primary runtime references: [Node TypeScript execution](https://nodejs.org/api/typescript.html), [Node release support policy](https://nodejs.org/en/about/previous-releases), [Node DNS Resolver API](https://nodejs.org/api/dns.html).

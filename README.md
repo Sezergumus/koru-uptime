@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <code>Node.js &gt;=24</code> · <code>TypeScript 5.9</code> · <code>SQLite WAL</code> · <code>pnpm 12.6</code> · <code>BUSL-1.1</code>
+  <code>Node.js &gt;=24</code> · <code>TypeScript 5.9</code> · <code>SQLite WAL</code> · <code>pnpm 12.6</code> · <code>MIT</code>
 </p>
 
 <p align="center">
@@ -238,4 +238,4 @@ All tests run completely offline using loopback HTTP/TCP/UDP DNS/TLS fixtures an
 
 > Measured resource usage and `node:sqlite` comparison on Node `v24.9.0` (`win32` x64, 200 loopback HTTP monitors) are documented in [`docs/performance.md`](docs/performance.md).
 >
-> Source-available under **Business Source License 1.1 (`LICENSE`)**: free for internal, non-commercial, and self-hosted monitoring; commercial redistribution or hosted/SaaS offerings require a commercial license from the owner.
+> Licensed under the **MIT License** ([`LICENSE`](LICENSE)).

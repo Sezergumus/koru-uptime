@@ -160,7 +160,7 @@ export function App() {
             <div>
               <div className="text-[14px] font-semibold">Koru</div>
               <div className="text-[12px] text-[#7A8089]">
-                Quiet until something breaks. · BUSL-1.1
+                Quiet until something breaks. · MIT
               </div>
             </div>
           </div>

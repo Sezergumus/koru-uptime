@@ -1,10 +1,10 @@
 # Koru project status
 
-Last updated: 2026-11-17.
+Last updated: 2026-12-16.
 
 ## Saved checkpoint
 
-- Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `BUSL-1.1` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
+- Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
 - Latest verification is recorded below: 197 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
 - All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
 
@@ -123,10 +123,20 @@ Last updated: 2026-11-17.
   - Kept the three RSS bars, a short environment summary, and both startup times visible. Moved the full environment/method, startup/WAL table, driver comparison, and recorded decision into a closed-by-default `Measurement details` disclosure on the same page. Recorded measurement values were preserved; benchmarks were not rerun.
   - Made Source the default installation method, kept a fixed `Run Koru locally.` heading, labelled npx `After npm release`, and shortened the illustrative terminal output. Reserved content space keeps method switches stable (less than 1 px measured height variation across modes at each checked viewport). Reduced mobile card padding for readability.
   - Work remains local to `website/` and this status record; GitHub destination availability and release review remain pending below.
+- Updated repository license references to `MIT` (2026-12-16): pulled upstream `LICENSE` (`MIT License`, `bfed650`) and updated `README.md`, `package.json`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` from `BUSL-1.1` / `SEE LICENSE IN LICENSE` to `MIT`.
 
 ## Verification evidence
 
-Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the current working tree:
+Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the license-update changes (2026-12-16):
+
+- `pnpm.cmd exec biome check package.json website/app.tsx`: passed (2 files checked, 0 errors). Repo-wide `pnpm.cmd lint` (`biome check .`, run earlier after the `README.md` edit) exited 1 due to 1 pre-existing formatting error in `website/components/quick-start.tsx` and 15 pre-existing warnings outside the edited files.
+- `pnpm.cmd typecheck`: passed (`tsc --noEmit`, `tsc -p tsconfig.client.json --noEmit`, and `tsc -p tsconfig.site.json --noEmit`).
+- `pnpm.cmd test`: 197 passed, none failed or skipped.
+- `pnpm.cmd build:site`: passed (`vite build --config vite.site.config.ts` -> `dist/site/`).
+- `pnpm.cmd build`: passed (`tsc -p tsconfig.build.json` and `vite build` -> `dist/client/`).
+- `pnpm.cmd test:dist`: 9 passed, none failed or skipped.
+
+Historical checks from the 2026-11-17 website/copy checkpoint (not rerun in full on 2026-12-16):
 
 - `pnpm.cmd lint`: passed (151 files checked, 0 errors, 15 existing warnings outside the website; rerun 2026-11-17 after the copy/layout refinements).
 - `pnpm.cmd typecheck`: passed (`tsc --noEmit`, `tsc -p tsconfig.client.json --noEmit`, and `tsc -p tsconfig.site.json --noEmit`).
@@ -142,7 +152,7 @@ Historical, not rerun on their own: earlier Phase 1 checkpoints recorded 179/8, 
 ## Next milestone: Owner release review & deployment
 
 - Resolve header/footer GitHub destination availability: links still use `github.com/Sezergumus/koru-uptime` pending the owner's decision; no push or remote availability claim was made during the redesign.
-- Review `LICENSE` (`BUSL-1.1`) and confirm whether to keep `BUSL-1.1` or adopt `Elastic-2.0` / `AGPL-3.0` dual-licensing before publishing.
+- Confirm `MIT` licensing across `LICENSE`, `package.json`, `README.md`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` before publishing.
 - Review and commit local changes (`git status`), confirm git author email, and push/tag a release when ready.
 
 ## Current limits and local notes
