@@ -145,19 +145,19 @@ npx koru-uptime check dns://example.com --record A
 npx koru-uptime check ssl://example.com:443 --warn-days 14 --json
 ```
 
-| Command              | What it does                                                             |
-| -------------------- | ------------------------------------------------------------------------ |
-| `koru init`          | Create `koru.yml`, `.env` with a secret key, and the admin user          |
-| `koru serve`         | Run the monitors, dashboard, API, and status page                        |
-| `koru run`           | Run the monitors from a YAML file with no web server                     |
-| `koru check`         | Check one address and exit                                               |
-| `koru validate`      | Check a YAML file without running it                                     |
-| `koru status`        | Ask a running Koru how things are                                        |
-| `koru setup`         | Create the admin user or reset the password                              |
-| `koru backup`        | Save a safe copy of the database, even while Koru is running             |
-| `koru rotate-key`    | Encrypt the stored secrets again with a new key                          |
-| `koru unlock`        | Remove a lock left behind by a crash                                     |
-| `koru purge-history` | Permanently delete an archived monitor and its history                   |
+| Command              | What it does                                                    |
+| -------------------- | --------------------------------------------------------------- |
+| `koru init`          | Create `koru.yml`, `.env` with a secret key, and the admin user |
+| `koru serve`         | Run the monitors, dashboard, API, and status page               |
+| `koru run`           | Run the monitors from a YAML file with no web server            |
+| `koru check`         | Check one address and exit                                      |
+| `koru validate`      | Check a YAML file without running it                            |
+| `koru status`        | Ask a running Koru how things are                               |
+| `koru setup`         | Create the admin user or reset the password                     |
+| `koru backup`        | Save a safe copy of the database, even while Koru is running    |
+| `koru rotate-key`    | Encrypt the stored secrets again with a new key                 |
+| `koru unlock`        | Remove a lock left behind by a crash                            |
+| `koru purge-history` | Permanently delete an archived monitor and its history          |
 
 With npx, write `npx koru-uptime` instead of `koru`. Run `npx koru-uptime --help` for every option.
 
