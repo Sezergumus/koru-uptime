@@ -153,6 +153,8 @@ Last updated: 2026-12-24.
 
 - README rewrite (2026-12-24, after `v0.1.1`, no new version): new hero, animated outage demo, and product pictures in `docs/assets/readme-*.webp`, with shorter plain-language sections. Checked with GitHub's own Markdown rendering in headless Chrome (dark and light at 960 px, dark at 390 px), working links, and `koru validate` on the YAML example. The npm page keeps the old README until the next published version, and it loads `docs/assets/koru-banner-*.svg` from `main`, so keep those files until then.
 
+- Website pictures (2026-12-24, no new version): replaced the eight `website/public/product-*.webp` files with captures of the `v0.1.1` dashboard.
+
 - Removed developer tools from the dashboard (2026-12-24, same branch): simulated outages and recoveries, sample datasets, the DEMO_MODE and stream switches, and the CLI console that printed invented results. The CLI tab now shows the real `koru check` command.
 
 ## Verification evidence
