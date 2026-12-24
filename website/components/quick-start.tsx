@@ -4,28 +4,32 @@ import { useState } from 'react';
 
 const METHODS = [
   {
-    id: 'source',
-    label: 'Source',
-    note: 'In a source checkout, with Node.js 24 or newer and pnpm.',
-    code: `pnpm install --frozen-lockfile
-pnpm build
-node dist/cli/index.js init
-node dist/cli/index.js serve`,
+    id: 'npx',
+    label: 'npx',
+    note: 'In an empty folder, with Node.js 24 or newer.',
+    code: `npx koru-uptime init
+npx koru-uptime serve`,
   },
   {
     id: 'docker',
     label: 'Docker',
-    note: 'In a source checkout, with Docker Compose.',
-    code: `cp .env.example .env
-# Set KORU_SECRET_KEY and KORU_ADMIN_PASSWORD in .env
-docker compose up -d --build`,
+    note: 'For Intel, AMD, and ARM. Choose a password, then sign in as admin.',
+    code: `docker run -d --name koru --restart unless-stopped \\
+  -p 3000:3000 -v koru_data:/data \\
+  -e KORU_SECRET_KEY="$(openssl rand -base64 32)" \\
+  -e KORU_ADMIN_PASSWORD="choose-a-password" \\
+  ghcr.io/sezergumus/koru-uptime:0.1.0`,
   },
   {
-    id: 'npx',
-    label: 'npx',
-    note: 'Available after the npm release. Use Source or Docker today.',
-    code: `npx koru-uptime init
-npx koru-uptime serve`,
+    id: 'source',
+    label: 'Source',
+    note: 'With Node.js 24 or newer and pnpm.',
+    code: `git clone https://github.com/Sezergumus/koru-uptime.git
+cd koru-uptime
+pnpm install --frozen-lockfile
+pnpm build
+node dist/cli/index.js init
+node dist/cli/index.js serve`,
   },
 ] as const;
 
@@ -47,10 +51,10 @@ export function QuickStart() {
   return (
     <section id="quickstart" className="page section quickstart">
       <div>
-        <h2>Running in a few minutes</h2>
+        <h2>Running in a minute</h2>
         <p className="lead">
-          Setup creates your key, a starter file, and an admin account. Then
-          open localhost:3000 and add your first monitor.
+          Run the commands, open localhost:3000, and add your first monitor.
+          Everything stays on your machine.
         </p>
         <fieldset aria-label="Installation method" className="segment-control">
           {METHODS.map((item, index) => (

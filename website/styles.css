@@ -618,7 +618,7 @@ h2 {
 }
 
 .quickstart .code pre {
-  min-height: calc(4 * 1.8 * 14px + 48px);
+  min-height: calc(6 * 1.8 * 14px + 48px);
 }
 
 .quickstart-note {
