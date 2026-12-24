@@ -1,8 +1,22 @@
 {
   "name": "koru-uptime",
   "version": "0.1.0",
-  "description": "A lightweight, self-hosted uptime monitoring engine",
-  "private": true,
+  "description": "Self-hosted uptime monitoring in one Node.js process with SQLite built in",
+  "keywords": [
+    "uptime",
+    "monitoring",
+    "self-hosted",
+    "status-page",
+    "healthcheck",
+    "sqlite",
+    "cli"
+  ],
+  "homepage": "https://sezergumus.github.io/koru-uptime/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sezergumus/koru-uptime.git"
+  },
+  "bugs": "https://github.com/Sezergumus/koru-uptime/issues",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -14,6 +28,7 @@
   },
   "files": [
     "dist",
+    "!dist/site",
     "README.md",
     "LICENSE",
     "koru.example.yml"

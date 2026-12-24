@@ -1,9 +1,10 @@
 # Single-command self-hosted Koru stack (UI + SQLite persistence).
 # Quick start:
 #   npx koru-uptime init   # or: cp .env.example .env and fill KORU_SECRET_KEY + KORU_ADMIN_PASSWORD
-#   docker compose up -d --build
+#   docker compose up -d           # add --build to build from this checkout
 services:
   koru:
+    image: ghcr.io/sezergumus/koru-uptime:0.1.0
     build: .
     container_name: koru-uptime
     restart: unless-stopped

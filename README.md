@@ -43,6 +43,31 @@ Most monitoring tools are loud, heavy, or built around executive NOC dashboards.
 
 ## Quick Start
 
+### Run with npx
+
+Requires **Node.js >= 24**. Run it in an empty directory:
+
+```sh
+npx koru-uptime init
+npx koru-uptime serve
+```
+
+`init` asks for an admin password and creates `.env`, `koru.yml`, and `data`. Then open http://127.0.0.1:3000.
+
+### Run with Docker
+
+```sh
+docker run -d --name koru --restart unless-stopped \
+  -p 3000:3000 -v koru_data:/data \
+  -e KORU_SECRET_KEY="$(openssl rand -base64 32)" \
+  -e KORU_ADMIN_PASSWORD="choose-a-password" \
+  ghcr.io/sezergumus/koru-uptime:0.1.0
+```
+
+Sign in as `admin`. Keep the secret key: Koru needs the same one to read its stored secrets if you recreate the container. For Docker Compose, use [`docker-compose.yml`](docker-compose.yml) with a `.env` file.
+
+## Run from Source
+
 ### 1. Install dependencies
 
 Requires **Node.js >= 24** and **pnpm 12.6.0** (pinned in [`package.json`](package.json)).
@@ -89,13 +114,6 @@ node dist/cli/index.js serve
 cp .env.example .env
 # Set KORU_SECRET_KEY and KORU_ADMIN_PASSWORD in .env, or run init above first
 docker compose up -d --build
-```
-
-Once published to npm (`koru-uptime`), users can initialize and start in any empty directory via `npx`:
-
-```sh
-npx koru-uptime init
-npx koru-uptime serve
 ```
 
 Or run headless without the HTTP server (`koru run`) or without the SPA (`koru serve --headless`):

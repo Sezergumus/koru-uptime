@@ -24,18 +24,19 @@ COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY koru.example.yml /config/koru.yml
+COPY scripts/docker-release-lock.mjs /usr/local/lib/docker-release-lock.mjs
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
   && chmod +x /usr/local/bin/docker-entrypoint.sh \
-  && mkdir -p /data && chown -R node:node /app /data /config
+  && mkdir -p /data && chown -R node:node /data /config
 USER node
 
 VOLUME ["/data"]
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["serve", "--config", "/config/koru.yml", "--data-dir", "/data", "--host", "0.0.0.0", "--port", "3000"]
+CMD ["serve", "--data-dir", "/data", "--host", "0.0.0.0", "--port", "3000"]

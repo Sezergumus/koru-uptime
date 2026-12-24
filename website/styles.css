@@ -321,9 +321,14 @@ h2 {
   position: relative;
   display: flex;
   align-items: center;
-  height: clamp(520px, calc(100svh - 330px), 720px);
+  height: clamp(552px, calc(100svh - 298px), 752px);
   padding-inline: max(24px, calc((100vw - 1152px) / 2 + 24px));
   overflow: hidden;
+}
+
+/* The note below the mark keeps its own strip, so the two never touch. */
+.koru-demo .koru-stage {
+  bottom: 36px;
 }
 
 .koru-copy {
@@ -762,7 +767,7 @@ h2 {
   .koru-demo {
     display: block;
     height: auto;
-    padding-block: 394px 40px;
+    padding-block: 402px 40px;
   }
 
   .koru-copy {
@@ -774,7 +779,7 @@ h2 {
   }
 
   .koru-note {
-    top: 342px;
+    top: 348px;
     bottom: auto;
     left: 0;
     padding-inline: 24px;

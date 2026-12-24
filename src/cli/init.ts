@@ -233,7 +233,7 @@ export async function runInit(
       `  data dir : ${dataDir} (admin ${adminAction})`,
       '',
       'Start Koru:',
-      '  koru serve',
+      `  ${process.env.npm_command === 'exec' ? 'npx koru-uptime' : 'koru'} serve`,
       '',
       'Then open http://127.0.0.1:3000 (keep .env private and out of git).',
       '',

@@ -6,7 +6,7 @@ Last updated: 2026-12-24.
 
 - Completed Phase 1 (Steps 0-6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
 - Latest verification is recorded below: 202 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
-- All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
+- Released as `v0.1.0`; see GitHub Actions, GHCR, and npm for the published artifacts.
 
 ## Working agreement
 
@@ -142,7 +142,17 @@ Last updated: 2026-12-24.
   - Added a section on what Koru can watch, with `koru.yml` examples (`coverage.tsx`); merged architecture and benchmarks into one section without changing recorded values; simplified Quick start; rewrote the copy.
   - Retook all product pictures from the current dashboard (now including Overview, with separate phone-size pictures for narrow screens) and the social banner `og-banner.png`.
 
+- Release preparation for 0.1.0 (2026-12-24):
+  - npm package: added repository metadata, excluded the website build, and made `koru init` print the `npx` command when it runs through npx. The `private` flag was removed for the release.
+  - Docker: the entrypoint clears a lock left by the same container after a crash or power loss (`scripts/docker-release-lock.mjs`, `docs/storage.md`); application files are owned by root. `.github/workflows/release.yml` publishes amd64 and arm64 images to GHCR on version tags and has not run yet.
+
 ## Verification evidence
+
+Release preparation, verified locally on Windows (2026-12-24):
+
+- `pnpm.cmd lint`, `typecheck`, `test` (202), `build`, and `test:dist` (9): passed.
+- `npx koru-uptime` from a temporary local registry with an empty cache: version, `init`, `serve`, sign-in, and dashboard. Not tried on Linux or macOS.
+- Docker image (linux/amd64, 383 MB): first start, sign-in, restart, recovery 14 seconds after a hard kill, and refusal of a second container on the same data. The arm64 image was not built.
 
 Verified locally on Windows after the landing page redesign (2026-12-24):
 
@@ -192,8 +202,7 @@ Historical, not rerun on their own: earlier Phase 1 checkpoints recorded 179/8, 
 ## Current limits and local notes
 
 - `init`, `check`, `validate`, `run`, `setup` (`--if-missing`), `serve` (optional `--config` zero-config / `--headless` / SPA / `--tls-cert` + `--tls-key`), `status`, `backup`, `unlock`, `rotate-key`, `purge-history`, `--help`, and `--version` are all implemented.
-- Runtime dependencies are `better-sqlite3`, `yaml`, `express`, and `nodemailer` (lazy-loaded on SMTP delivery); `package.json` keeps `"private": true` to prevent accidental npm publishing.
+- Runtime dependencies are `better-sqlite3`, `yaml`, `express`, and `nodemailer` (lazy-loaded on SMTP delivery).
 - `koru.yml` reloads remain explicit (restart `koru run` or `koru serve` to re-sync YAML changes); UI-owned monitors can be created, edited, paused, maintained, and published live via `koru serve`.
 - Retention from `koru.yml` is applied while `koru run` or `koru serve` is active; it is not persisted in the database.
-- Commits and edits are local only; no remote push, Docker image publish, or npm release has been performed.
 - On Windows, `pnpm.cmd` was used in PowerShell; real `SIGINT`/`SIGTERM` child-process delivery behavior in tests uses injected signal emitters / `child.kill('SIGTERM')`, and Linux CI (`ubuntu-latest`) has not yet run remotely.

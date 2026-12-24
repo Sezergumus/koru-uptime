@@ -81,6 +81,8 @@ A second owner fails before database initialization. An old heartbeat, dead PID,
 
 After an unclean exit, inspect the recorded host/PID and verify the prior engine cannot resume. Then use `koru unlock --data-dir <dir> --confirm` (which refuses if the recorded local PID is still alive unless `--force` is passed) or manually remove that data directory's `engine.lock` before restarting. Do not delete database/WAL files to recover an ownership lock. Recovery must never run concurrently with an active owner or a new acquisition.
 
+The Docker image has one exception. Its entrypoint (`scripts/docker-release-lock.mjs`) removes a lock that records the container's own hostname and has not been refreshed for 15 seconds. When a container starts, every process from its previous run is gone, so that owner cannot resume. A lock from another container is never removed.
+
 ## Error and verification contract
 
 Failures use `StorageError` with stable codes and safe top-level messages. Codes distinguish invalid input, missing/inactive monitors, invalid transitions, schema/migration errors, constraints, closed databases, and lost/unavailable ownership. Raw underlying causes are internal diagnostics and must not be exposed through future public endpoints or logs without redaction.
