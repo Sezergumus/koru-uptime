@@ -22,6 +22,8 @@ import {
   isSameOriginRequest,
   serializeSessionCookie,
 } from './auth.ts';
+import { buildMonitorBadge } from './badge.ts';
+import { METRICS_CONTENT_TYPE, renderMetrics } from './metrics.ts';
 import { RateLimiter } from './rateLimit.ts';
 import {
   buildAllMonitorViews,
@@ -503,6 +505,22 @@ export function createKoruServerApp(options: ServerOptions): {
       version,
     });
   });
+
+  app.get(
+    '/status/badge/:key.svg',
+    publicLimiter.middleware('status-badge'),
+    (req, res) => {
+      const svg = buildMonitorBadge(storage, String(req.params.key ?? ''));
+      if (svg === undefined) {
+        res.status(404).json({ error: 'Not found.' });
+        return;
+      }
+      // Badges exist to be embedded on other sites.
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.type('image/svg+xml').send(svg);
+    },
+  );
 
   app.get(
     '/api/public/status',
@@ -1032,6 +1050,11 @@ export function createKoruServerApp(options: ServerOptions): {
       }
     },
   );
+
+  app.get('/metrics', requireAuth, (_req, res) => {
+    res.setHeader('Content-Type', METRICS_CONTENT_TYPE);
+    res.send(renderMetrics(storage, version));
+  });
 
   app.get('/api/telemetry', requireAuth, (_req, res) => {
     res.json(

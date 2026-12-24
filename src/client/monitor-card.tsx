@@ -16,6 +16,8 @@ export function MonitorCard(props: {
   readonly isSelected: boolean;
   readonly isChecked?: boolean;
   readonly isFlashed?: boolean;
+  readonly isSelectionActive?: boolean;
+  readonly showProject?: boolean;
   readonly onSelect: (key: string) => void;
   readonly onToggleCheck?: (key: string, shiftKey?: boolean) => void;
   readonly onRunCheck?: (key: string) => void;
@@ -29,12 +31,7 @@ export function MonitorCard(props: {
   const cleanTarget = formatCleanTarget(monitor.config);
   const uptime = computeTimeWeightedUptimePct(monitor.dailyRollups);
 
-  const uptimeColorClass =
-    visualState === 'DOWN'
-      ? 'text-[#EF4444]'
-      : visualState === 'DEGRADED'
-        ? 'text-[#F59E0B]'
-        : 'text-[#8A8F98]';
+  const hasIssue = visualState === 'DOWN' || visualState === 'DEGRADED';
 
   return (
     <div
@@ -64,7 +61,7 @@ export function MonitorCard(props: {
           props.onSelect(monitor.key);
         }
       }}
-      className={`group relative flex flex-col justify-between rounded-[8px] border p-3.5 transition-[border-color,background-color] duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+      className={`group relative flex flex-col justify-between rounded-[6px] border p-3 transition-[border-color,background-color] duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
         props.isSelected
           ? 'border-white/30 bg-[#141518]'
           : props.isChecked
@@ -72,64 +69,66 @@ export function MonitorCard(props: {
             : 'border-white/[0.07] bg-[#0F1012] hover:border-white/[0.14] hover:bg-[#141518]/60'
       } ${props.isFlashed ? 'animate-check-flash' : ''}`}
     >
-      {/* Top Header: Checkbox + Status Dot + Project + Protocol */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {props.onToggleCheck !== undefined ? (
-            <button
-              type="button"
-              title="Select monitor (or Ctrl/Shift+Click card)"
-              aria-pressed={props.isChecked}
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onToggleCheck?.(monitor.key, e.shiftKey);
-              }}
-              aria-label={`Select ${monitor.name}`}
-              className={`pressable flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-                props.isChecked
-                  ? 'border-[#EDEDEF] bg-[#EDEDEF] text-[#08090A]'
-                  : 'border-white/25 bg-white/[0.03] text-transparent group-hover:border-white/50 hover:!border-white/75'
-              }`}
-            >
-              <Check className="h-3.5 w-3.5 stroke-[3]" />
-            </button>
-          ) : null}
-
-          <StatusDot state={visualState} pulse={visualState === 'DOWN'} />
-
-          <span className="truncate text-[11px] font-medium text-[#8A8F98]">
-            {monitor.project}
-          </span>
-        </div>
-
-        <ProtocolBadge protocol={monitor.config.type} />
-      </div>
-
-      {/* Endpoint Name & Target URL */}
-      <div className="my-2.5 space-y-0.5">
-        <h3 className="truncate text-[13.5px] font-semibold text-[#EDEDEF] group-hover:text-white">
+      <div className="flex items-center gap-2">
+        <StatusDot state={visualState} pulse={visualState === 'DOWN'} />
+        <h3
+          title={monitor.name}
+          className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#EDEDEF]"
+        >
           {monitor.name}
         </h3>
-        <p className="truncate font-mono-tabular text-[11.5px] text-[#7A8089]">
-          {cleanTarget}
-        </p>
+        {props.onToggleCheck !== undefined ? (
+          <button
+            type="button"
+            title="Select monitor (or Ctrl/Shift+Click card)"
+            aria-pressed={props.isChecked}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onToggleCheck?.(monitor.key, e.shiftKey);
+            }}
+            aria-label={`Select ${monitor.name}`}
+            className={`pressable flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+              props.isChecked
+                ? 'border-[#EDEDEF] bg-[#EDEDEF] text-[#08090A]'
+                : `border-white/30 text-transparent hover:border-white/70 ${
+                    props.isSelectionActive ? '' : 'hover-reveal'
+                  }`
+            }`}
+          >
+            <Check className="h-3 w-3 stroke-[3]" />
+          </button>
+        ) : null}
+        <ProtocolBadge protocol={monitor.config.type} plain />
       </div>
 
-      {/* 30d Uptime Bar */}
-      <div className="my-1">
-        <MicroUptimeBar buckets={monitor.dailyRollups} />
+      <p
+        title={hasIssue ? (monitor.lastDiagnostic ?? undefined) : undefined}
+        className={`mt-1 truncate pl-4 text-[12px] ${
+          visualState === 'DOWN'
+            ? 'text-[#EF4444]'
+            : visualState === 'DEGRADED'
+              ? 'text-[#F59E0B]'
+              : 'font-mono-tabular text-[#7A8089]'
+        }`}
+      >
+        {hasIssue
+          ? (monitor.lastDiagnostic ?? monitor.lastErrorCode ?? visualState)
+          : cleanTarget}
+      </p>
+
+      <div className="mt-3">
+        <MicroUptimeBar buckets={monitor.dailyRollups} fluid />
       </div>
 
-      {/* Bottom Footer: Latency + Uptime % + Quick Probe Action */}
-      <div className="flex items-center justify-between border-t border-white/[0.04] pt-2 text-[11.5px] font-mono-tabular">
-        <div className="flex items-center gap-2 text-[#8A8F98]">
-          <span className="text-[#EDEDEF]">
-            {formatLatencyMs(monitor.latestLatencyMs)}
+      <div className="mt-1.5 flex h-6 items-center gap-3 font-mono-tabular text-[12px]">
+        <span title="90-day uptime" className="text-[#8A8F98]">
+          {formatUptimePct(uptime)}
+        </span>
+        {props.showProject ? (
+          <span className="min-w-0 truncate font-sans text-[#7A8089]">
+            {monitor.project}
           </span>
-          <span className="text-[#7A8089]">·</span>
-          <span className={uptimeColorClass}>{formatUptimePct(uptime)}</span>
-        </div>
-
+        ) : null}
         {props.onRunCheck !== undefined ? (
           <button
             type="button"
@@ -137,13 +136,19 @@ export function MonitorCard(props: {
               e.stopPropagation();
               props.onRunCheck?.(monitor.key);
             }}
-            title="Run probe now"
-            aria-label={`Run probe for ${monitor.name}`}
-            className="hover-reveal pressable inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:bg-white/[0.06] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+            title="Run check"
+            aria-label={`Run check for ${monitor.name}`}
+            className="hover-reveal pressable ml-auto inline-flex h-6 w-6 items-center justify-center rounded text-[#8A8F98] hover:bg-white/[0.06] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <Play className="h-3 w-3" />
           </button>
         ) : null}
+        <span
+          title="Latest latency"
+          className={`text-[#EDEDEF] ${props.onRunCheck === undefined ? 'ml-auto' : ''}`}
+        >
+          {formatLatencyMs(monitor.latestLatencyMs)}
+        </span>
       </div>
     </div>
   );

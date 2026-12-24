@@ -221,7 +221,7 @@ export function ToastViewport() {
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsHovered(true)}
       onBlur={() => setIsHovered(false)}
-      className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-full max-w-[390px] flex-col gap-2"
+      className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-[calc(100%-2.5rem)] max-w-[360px] flex-col gap-2"
     >
       {toasts.map((toast) => (
         <ToastCard

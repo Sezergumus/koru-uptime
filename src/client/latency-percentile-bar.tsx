@@ -54,15 +54,13 @@ export function LatencyPercentileBar(props: {
           : 'space-y-2 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3.5'
       }
     >
-      <div className="flex items-center justify-between text-[12.5px]">
+      <div className="flex items-center justify-between text-[13px]">
         <span className="font-medium text-[#EDEDEF]">Latency distribution</span>
-        <span className="font-mono-tabular text-[11.5px] text-[#62666D]">
-          p50 · p90 · p95 · p99
-        </span>
+        <span className="text-[12px] text-[#7A8089]">recent checks</span>
       </div>
 
       {/* Quantile Meter Track */}
-      <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/[0.05]">
+      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
         {/* Shaded p50 to p95 band */}
         <div
           style={{
@@ -77,7 +75,7 @@ export function LatencyPercentileBar(props: {
             left: `${getLeftPct(percentiles.p95)}%`,
             width: `${Math.max(3, getLeftPct(percentiles.p99) - getLeftPct(percentiles.p95))}%`,
           }}
-          className="absolute top-0 bottom-0 bg-amber-500/40"
+          className="absolute top-0 bottom-0 bg-white/40"
         />
       </div>
 
@@ -107,7 +105,7 @@ export function LatencyPercentileBar(props: {
           <div className="text-micro text-[10.5px] text-[#7A8089]">
             p99 (tail)
           </div>
-          <div className="text-[#F59E0B]/90">
+          <div className="font-medium text-[#EDEDEF]">
             {formatLatencyMs(percentiles.p99)}
           </div>
         </div>

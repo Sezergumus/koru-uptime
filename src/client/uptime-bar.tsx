@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import {
   classifyDailyBucketState,
   computeBucketUptimePct,
-  computeTimeWeightedUptimePct,
   formatDurationSeconds,
   formatLatencyMs,
   formatUptimePct,
@@ -25,12 +24,12 @@ const BAR_COLOR_MAP: Record<
 
 export function MicroUptimeBar(props: {
   readonly buckets: readonly DailySummaryBucket[];
+  readonly fluid?: boolean;
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [placeBelow, setPlaceBelow] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const recent = props.buckets.slice(-30);
-  const ninetyDayPct = computeTimeWeightedUptimePct(props.buckets);
   const hoveredBucket =
     hoveredIndex !== null ? (recent[hoveredIndex] ?? null) : null;
 
@@ -46,10 +45,10 @@ export function MicroUptimeBar(props: {
       : 50;
 
   return (
-    <div ref={containerRef} className="relative flex items-center gap-3">
+    <div ref={containerRef} className="relative flex items-center">
       <div
         role="img"
-        className="flex h-5 items-center"
+        className={`flex h-5 items-center ${props.fluid ? 'w-full' : ''}`}
         aria-label="Last 30 days coverage bar"
         onMouseLeave={() => setHoveredIndex(null)}
       >
@@ -66,10 +65,12 @@ export function MicroUptimeBar(props: {
               tabIndex={-1}
               aria-label={`${formatUtcDateShort(bucket.bucketStart)}: ${state} (${formatUptimePct(pct)})`}
               onMouseEnter={() => handleEnter(idx)}
-              className="relative flex h-full items-center px-[1px] focus:outline-none"
+              className={`relative flex h-full items-center focus:outline-none ${
+                props.fluid ? 'flex-1 px-[1.5px]' : 'px-[0.75px]'
+              }`}
             >
               <span
-                className={`h-3.5 w-[2.5px] rounded-[1px] transition-[transform,opacity] duration-150 ease-[var(--ease-out)] ${barClass} ${
+                className={`h-3.5 ${props.fluid ? 'w-full' : 'w-[2.5px]'} rounded-[1px] transition-[transform,opacity] duration-150 ease-[var(--ease-out)] ${barClass} ${
                   isHovered
                     ? 'scale-y-125 opacity-100 ring-1 ring-white/50'
                     : 'hover:opacity-100'
@@ -79,10 +80,6 @@ export function MicroUptimeBar(props: {
           );
         })}
       </div>
-
-      <span className="w-[62px] text-right font-mono-tabular text-[13px] text-[#8A8F98]">
-        {formatUptimePct(ninetyDayPct)}
-      </span>
 
       {/* Edge-aware Floating Hover Tooltip Card */}
       {hoveredBucket !== null ? (
@@ -128,17 +125,13 @@ export function DetailedUptimeBar(props: {
   readonly buckets: readonly DailySummaryBucket[];
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const overallUptime = computeTimeWeightedUptimePct(props.buckets);
   const hoveredBucket =
     hoveredIndex !== null ? (props.buckets[hoveredIndex] ?? null) : null;
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-[13px]">
-        <span className="text-[#8A8F98]">90-day availability</span>
-        <span className="font-mono-tabular font-medium text-[#EDEDEF]">
-          {formatUptimePct(overallUptime)}
-        </span>
+      <div className="text-[13px] font-medium text-[#EDEDEF]">
+        Daily availability
       </div>
 
       <div

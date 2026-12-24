@@ -29,6 +29,7 @@ import {
   type ContextMenuState,
 } from './context-menu.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
+import { DisplayMenu, DisplayMenuField } from './display-menu.tsx';
 import {
   computeTimeWeightedUptimePct,
   formatUptimePct,
@@ -46,7 +47,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from './segmented-control.tsx';
-import { StatusDot, type VisualState } from './status-dot.tsx';
+import { StatusDot } from './status-dot.tsx';
 import type { ClientMonitor } from './types.ts';
 
 type HealthFilter = 'all' | 'issues' | 'paused';
@@ -79,27 +80,27 @@ const DENSITY_OPTIONS: readonly SegmentedOption<DensityValue>[] = [
   {
     value: 'comfortable',
     label: 'Comfortable',
-    title: 'Comfortable row density (46px)',
+    title: 'Comfortable row density (38px)',
   },
   {
     value: 'compact',
     label: 'Compact',
-    title: 'Compact row density (36px)',
+    title: 'Compact row density (32px)',
   },
 ];
 
 const GROUPING_OPTIONS: readonly SelectOption<GroupingMode>[] = [
-  { value: 'project', label: 'Group: By project' },
-  { value: 'layer', label: 'Group: By layer' },
-  { value: 'flat', label: 'Group: Flat list' },
+  { value: 'project', label: 'Project' },
+  { value: 'layer', label: 'Layer' },
+  { value: 'flat', label: 'None' },
 ];
 
 const SORT_OPTIONS: readonly SelectOption<SortOption>[] = [
-  { value: 'default', label: 'Sort: Default' },
-  { value: 'latency-desc', label: 'Sort: Latency (High → Low)' },
-  { value: 'uptime-asc', label: 'Sort: Uptime (Lowest)' },
-  { value: 'health', label: 'Sort: Issues first' },
-  { value: 'name-asc', label: 'Sort: Name (A → Z)' },
+  { value: 'default', label: 'Default' },
+  { value: 'latency-desc', label: 'Slowest first' },
+  { value: 'uptime-asc', label: 'Lowest uptime first' },
+  { value: 'health', label: 'Issues first' },
+  { value: 'name-asc', label: 'Name' },
 ];
 
 const QUICK_SMART_TOKENS = [
@@ -206,6 +207,7 @@ const SKELETON_ROW_KEYS = [
 
 export function MonitorsPage() {
   const {
+    nowEpoch,
     monitors,
     datasetPreset,
     densityMode,
@@ -246,6 +248,7 @@ export function MonitorsPage() {
     ReadonlySet<string>
   >(() => new Set());
   const [query, setQuery] = useState('');
+  const [isSearchFocused, setSearchFocused] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const lastAnchorKeyRef = useRef<string | null>(null);
@@ -262,28 +265,16 @@ export function MonitorsPage() {
     });
   }, []);
 
-  const filteredMonitors = useMemo<readonly ClientMonitor[]>(() => {
+  // Health tabs count this scope, so choosing one tab never changes the others.
+  const scopedMonitors = useMemo<readonly ClientMonitor[]>(() => {
     const parsed = parseSmartQuery(query);
 
-    const filtered = monitors.filter((m) => {
+    return monitors.filter((m) => {
       if (
         selectedProjectFilter !== null &&
         m.project !== selectedProjectFilter
       ) {
         return false;
-      }
-
-      if (healthFilter === 'issues') {
-        const hasIssue =
-          m.mode === 'ACTIVE' &&
-          (m.health === 'DOWN' || m.health === 'DEGRADED');
-        if (!hasIssue) {
-          return false;
-        }
-      } else if (healthFilter === 'paused') {
-        if (m.mode !== 'PAUSED' && m.mode !== 'MAINTENANCE') {
-          return false;
-        }
       }
 
       for (const hf of parsed.healthFilters) {
@@ -348,6 +339,21 @@ export function MonitorsPage() {
 
       return true;
     });
+  }, [monitors, query, selectedProjectFilter]);
+
+  const filteredMonitors = useMemo<readonly ClientMonitor[]>(() => {
+    const filtered =
+      healthFilter === 'issues'
+        ? scopedMonitors.filter(
+            (m) =>
+              m.mode === 'ACTIVE' &&
+              (m.health === 'DOWN' || m.health === 'DEGRADED'),
+          )
+        : healthFilter === 'paused'
+          ? scopedMonitors.filter(
+              (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
+            )
+          : scopedMonitors;
 
     if (sortBy === 'latency-desc') {
       return [...filtered].sort(
@@ -377,7 +383,7 @@ export function MonitorsPage() {
     }
 
     return filtered;
-  }, [healthFilter, monitors, query, selectedProjectFilter, sortBy]);
+  }, [healthFilter, scopedMonitors, sortBy]);
 
   const groupedSections = useMemo(() => {
     if (groupingMode === 'flat') {
@@ -391,24 +397,20 @@ export function MonitorsPage() {
       map.set(key, list);
     }
     return Array.from(map.entries()).map(([sectionName, items]) => {
-      const hasDown = items.some(
+      const downCount = items.filter(
         (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
-      );
-      const hasDegraded = items.some(
+      ).length;
+      const degradedCount = items.filter(
         (m) => m.mode === 'ACTIVE' && m.health === 'DEGRADED',
-      );
-      const state: VisualState = hasDown
-        ? 'DOWN'
-        : hasDegraded
-          ? 'DEGRADED'
-          : 'UP';
+      ).length;
       const allDailyBuckets = items.flatMap((m) => m.dailyRollups);
       const sectionUptimePct = computeTimeWeightedUptimePct(allDailyBuckets);
 
       return {
         sectionName,
         items,
-        state,
+        downCount,
+        degradedCount,
         sectionUptimePct,
       };
     });
@@ -719,133 +721,162 @@ export function MonitorsPage() {
     visibleOrderedMonitors,
   ]);
 
-  const downMonitors = filteredMonitors.filter(
+  const downCount = scopedMonitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
-  );
-  const degradedCount = filteredMonitors.filter(
+  ).length;
+  const degradedCount = scopedMonitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DEGRADED',
   ).length;
-  const issueCount = downMonitors.length + degradedCount;
-  const pausedCount = filteredMonitors.filter(
+  const issueCount = downCount + degradedCount;
+  const pausedCount = scopedMonitors.filter(
     (m) => m.mode === 'PAUSED' || m.mode === 'MAINTENANCE',
   ).length;
 
   const healthFilterOptions = useMemo<readonly SegmentedOption<HealthFilter>[]>(
     () => [
-      { value: 'all', label: 'All', count: filteredMonitors.length },
+      { value: 'all', label: 'All', count: scopedMonitors.length },
       { value: 'issues', label: 'Issues', count: issueCount },
       { value: 'paused', label: 'Paused', count: pausedCount },
     ],
-    [filteredMonitors.length, issueCount, pausedCount],
+    [scopedMonitors.length, issueCount, pausedCount],
   );
 
+  const activeTokens = query.trim().split(/\s+/).filter(Boolean);
+  const toggleToken = (token: string) => {
+    const remaining = activeTokens.filter((t) => t.toLowerCase() !== token);
+    setQuery(
+      remaining.length < activeTokens.length
+        ? remaining.join(' ')
+        : `${[...activeTokens, token].join(' ')} `,
+    );
+    searchInputRef.current?.focus();
+  };
+
+  const toggleSort = (option: SortOption) =>
+    setSortBy((prev) => (prev === option ? 'default' : option));
+
+  const isDisplayCustomized =
+    densityMode !== 'comfortable' ||
+    groupingMode !== 'project' ||
+    sortBy !== 'default';
+  const isSelectionActive = selectedMonitorKeys.size > 0;
+
   return (
-    <div className="flex min-w-0 flex-1 overflow-hidden">
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex min-w-0 flex-1 overflow-hidden">
+      <div className="monitor-pane relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Page Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="heading-display text-[18px] font-semibold text-[#EDEDEF]">
-                  {selectedProjectFilter ?? 'Monitors'}
-                </h1>
-                {selectedProjectFilter !== null ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProjectFilter(null)}
-                    className="pressable inline-flex h-6 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-white/[0.03] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
-                  >
-                    <span>All projects</span>
-                    <X className="h-3 w-3" />
-                  </button>
-                ) : null}
-              </div>
-              <p className="mt-0.5 text-[13px] text-[#8A8F98]">
-                {filteredMonitors.length} monitored endpoints
-                {downMonitors.length > 0
-                  ? ` · ${downMonitors.length} down`
-                  : ''}
-                {degradedCount > 0 ? ` · ${degradedCount} degraded` : ''}
-              </p>
+        <div className="flex h-14 shrink-0 items-center justify-between gap-4 px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <h1 className="heading-display truncate text-[16px] font-semibold text-[#EDEDEF]">
+              {selectedProjectFilter ?? 'Monitors'}
+            </h1>
+            {selectedProjectFilter !== null ? (
+              <button
+                type="button"
+                onClick={() => setSelectedProjectFilter(null)}
+                className="pressable inline-flex h-6 shrink-0 items-center gap-1 rounded-[4px] border border-white/[0.08] px-2 text-[12px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              >
+                <span>All projects</span>
+                <X className="h-3 w-3" />
+              </button>
+            ) : null}
+            <div className="hidden shrink-0 items-center gap-3 text-[12px] text-[#8A8F98] @min-[600px]:flex">
+              {downCount > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-[#EF4444]">
+                  <StatusDot state="DOWN" />
+                  {downCount} down
+                </span>
+              ) : null}
+              {degradedCount > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-[#F59E0B]">
+                  <StatusDot state="DEGRADED" />
+                  {degradedCount} degraded
+                </span>
+              ) : null}
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Quick token suggestions */}
-            <div className="hidden items-center gap-1.5 xl:flex">
-              <span className="text-[11px] text-[#7A8089]">Tokens:</span>
-              {QUICK_SMART_TOKENS.map((token) => {
-                const activeTokens = query.trim().split(/\s+/).filter(Boolean);
-                const isActive = activeTokens.some(
-                  (t) => t.toLowerCase() === token,
-                );
-                return (
-                  <button
-                    key={token}
-                    type="button"
-                    onClick={() => {
-                      setQuery((prev) => {
-                        const tokens = prev.trim().split(/\s+/).filter(Boolean);
-                        const exists = tokens.some(
-                          (t) => t.toLowerCase() === token,
-                        );
-                        if (exists) {
-                          return tokens
-                            .filter((t) => t.toLowerCase() !== token)
-                            .join(' ');
-                        }
-                        return `${tokens.join(' ')}${tokens.length > 0 ? ' ' : ''}${token} `;
-                      });
-                      searchInputRef.current?.focus();
-                    }}
-                    className={`pressable inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
-                      isActive
-                        ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
-                        : 'border-white/[0.06] bg-[#0B0C0E] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
-                    }`}
-                  >
-                    {token}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#7A8089]" />
+          <div className="flex shrink-0 items-center gap-2">
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: focus boundary for the input and its suggestions */}
+            <div
+              className="relative flex items-center"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setSearchFocused(false);
+                }
+              }}
+            >
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#7A8089]" />
               <input
                 ref={searchInputRef}
-                type="search"
+                type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter endpoints... (is:down, /)"
-                className="h-9 w-[240px] rounded-[6px] border border-white/[0.08] bg-[#0F1012] pl-9 pr-7 text-[13px] text-[#EDEDEF] placeholder:text-[#7A8089] focus:border-white/20 focus:outline-none"
+                aria-label="Filter monitors"
+                placeholder="Filter"
+                className="h-8 w-[130px] rounded-[5px] border border-white/[0.08] bg-[#0F1012] pr-7 pl-8 text-[13px] text-[#EDEDEF] placeholder:text-[#7A8089] focus:border-white/20 focus:outline-none @min-[600px]:w-[240px]"
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  aria-label="Clear search query"
-                  className="pressable absolute right-2.5 text-[#7A8089] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                  aria-label="Clear filter"
+                  className="pressable absolute right-2 text-[#7A8089] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
+              ) : (
+                <kbd className="pointer-events-none absolute right-2.5 font-mono-tabular text-[11px] text-[#7A8089]">
+                  /
+                </kbd>
+              )}
+              {isSearchFocused ? (
+                <div className="surface-popover surface-elevated-glass absolute top-full right-0 z-40 mt-1.5 w-[240px] origin-top rounded-[6px] border border-white/[0.1] p-2">
+                  <div className="mb-1.5 px-0.5 text-[11px] text-[#7A8089]">
+                    Filter by
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {QUICK_SMART_TOKENS.map((token) => {
+                      const isActive = activeTokens.some(
+                        (t) => t.toLowerCase() === token,
+                      );
+                      return (
+                        <button
+                          key={token}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => toggleToken(token)}
+                          className={`pressable inline-flex h-6 items-center rounded-[4px] border px-1.5 font-mono text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                            isActive
+                              ? 'border-white/30 bg-white/10 text-[#EDEDEF]'
+                              : 'border-white/[0.08] text-[#8A8F98] hover:border-white/20 hover:text-[#EDEDEF]'
+                          }`}
+                        >
+                          {token}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : null}
             </div>
 
             <button
               type="button"
               onClick={() => openNewMonitorForm()}
-              className="btn-tactile inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+              title="New monitor (N)"
+              aria-label="New monitor"
+              className="btn-tactile inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#EDEDEF] px-2.5 text-[13px] font-medium whitespace-nowrap text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
             >
-              <Plus className="h-4 w-4" />
-              <span>New monitor</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden @min-[600px]:inline">New monitor</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Tabs + Custom Grouping Dropdown + Density Switcher */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
+        {/* Health tabs + view controls */}
+        <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5 pb-2">
           <SegmentedControl<HealthFilter>
             ariaLabel="Health filter"
             size="sm"
@@ -854,8 +885,7 @@ export function MonitorsPage() {
             onChange={setHealthFilter}
           />
 
-          <div className="flex items-center gap-2.5">
-            {/* View Mode Switcher: List vs Grid */}
+          <div className="flex items-center gap-2">
             <SegmentedControl<ViewMode>
               ariaLabel="View mode"
               size="sm"
@@ -863,49 +893,81 @@ export function MonitorsPage() {
               options={VIEW_MODE_OPTIONS}
               onChange={setViewMode}
             />
-
-            {/* Density switcher (in list mode) */}
-            {viewMode === 'list' ? (
-              <div className="hidden sm:block">
-                <SegmentedControl<DensityValue>
-                  ariaLabel="Row density"
+            <DisplayMenu
+              isCustomized={isDisplayCustomized}
+              onReset={() => {
+                setDensityMode('comfortable');
+                setGroupingMode('project');
+                setSortBy('default');
+              }}
+            >
+              <DisplayMenuField label="Group by">
+                <CustomSelect<GroupingMode>
+                  ariaLabel="Grouping mode"
                   size="sm"
-                  value={densityMode}
-                  options={DENSITY_OPTIONS}
-                  onChange={setDensityMode}
+                  className="w-[168px]"
+                  value={groupingMode}
+                  options={GROUPING_OPTIONS}
+                  onChange={setGroupingMode}
                 />
-              </div>
-            ) : null}
-
-            {/* Sorting Dropdown */}
-            <CustomSelect<SortOption>
-              ariaLabel="Sort monitors"
-              size="sm"
-              className="w-[145px]"
-              value={sortBy}
-              options={SORT_OPTIONS}
-              onChange={setSortBy}
-            />
-
-            {/* Grouping Dropdown */}
-            <CustomSelect<GroupingMode>
-              ariaLabel="Grouping mode"
-              size="sm"
-              className="w-[140px]"
-              value={groupingMode}
-              options={GROUPING_OPTIONS}
-              onChange={setGroupingMode}
-            />
-
-            {viewMode === 'list' ? (
-              <div className="hidden items-center gap-5 text-[12px] text-[#7A8089] lg:flex">
-                <span>30d availability</span>
-                <span className="w-[60px] text-right">Latency</span>
-                <span className="w-4" />
-              </div>
-            ) : null}
+              </DisplayMenuField>
+              <DisplayMenuField label="Sort by">
+                <CustomSelect<SortOption>
+                  ariaLabel="Sort monitors"
+                  size="sm"
+                  className="w-[168px]"
+                  value={sortBy}
+                  options={SORT_OPTIONS}
+                  onChange={setSortBy}
+                />
+              </DisplayMenuField>
+              {viewMode === 'list' ? (
+                <DisplayMenuField label="Density">
+                  <SegmentedControl<DensityValue>
+                    ariaLabel="Row density"
+                    size="sm"
+                    value={densityMode}
+                    options={DENSITY_OPTIONS}
+                    onChange={setDensityMode}
+                  />
+                </DisplayMenuField>
+              ) : null}
+            </DisplayMenu>
           </div>
         </div>
+
+        {viewMode === 'list' && filteredMonitors.length > 0 ? (
+          <div className="monitor-columns h-7 shrink-0 border-b border-white/[0.06] px-5 text-[11px] text-[#7A8089]">
+            <span />
+            <span />
+            <span>Name</span>
+            <span className="monitor-col-type">Type</span>
+            <span className="monitor-col-target">Target</span>
+            <span className="monitor-col-history">Last 30 days</span>
+            <button
+              type="button"
+              title="90-day uptime. Sort lowest first"
+              aria-pressed={sortBy === 'uptime-asc'}
+              onClick={() => toggleSort('uptime-asc')}
+              className={`rounded-[3px] text-right hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                sortBy === 'uptime-asc' ? 'text-[#EDEDEF]' : ''
+              }`}
+            >
+              90d{sortBy === 'uptime-asc' ? ' ↑' : ''}
+            </button>
+            <button
+              type="button"
+              title="Latest latency. Sort slowest first"
+              aria-pressed={sortBy === 'latency-desc'}
+              onClick={() => toggleSort('latency-desc')}
+              className={`rounded-[3px] text-right whitespace-nowrap hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                sortBy === 'latency-desc' ? 'text-[#EDEDEF]' : ''
+              }`}
+            >
+              Latency{sortBy === 'latency-desc' ? ' ↓' : ''}
+            </button>
+          </div>
+        ) : null}
 
         {/* Monitor List */}
         <div
@@ -918,7 +980,7 @@ export function MonitorsPage() {
               {SKELETON_ROW_KEYS.map((rowKey) => (
                 <div
                   key={rowKey}
-                  className="flex h-[46px] items-center justify-between border-b border-white/[0.05] px-6"
+                  className="flex h-[38px] items-center justify-between border-b border-white/[0.04] px-5"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
@@ -979,7 +1041,7 @@ export function MonitorsPage() {
             </div>
           ) : groupingMode === 'flat' ? (
             viewMode === 'grid' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5 px-5 py-3">
                 {filteredMonitors.map((monitor) => (
                   <MonitorCard
                     key={monitor.key}
@@ -989,6 +1051,8 @@ export function MonitorsPage() {
                     isFlashed={flashedKeys.has(monitor.key)}
                     onSelect={handleSelectRow}
                     onToggleCheck={handleToggleCheck}
+                    isSelectionActive={isSelectionActive}
+                    showProject
                     onRunCheck={runCheckNow}
                     onContextMenu={handleRowContextMenu}
                   />
@@ -1000,6 +1064,8 @@ export function MonitorsPage() {
                   <MonitorRow
                     key={monitor.key}
                     monitor={monitor}
+                    nowEpoch={nowEpoch}
+                    isSelectionActive={isSelectionActive}
                     density={densityMode}
                     isSelected={monitor.key === selectedMonitorKey}
                     isChecked={selectedMonitorKeys.has(monitor.key)}
@@ -1019,7 +1085,7 @@ export function MonitorsPage() {
                 return (
                   <div key={section.sectionName}>
                     {/* Collapsible Sticky Project / Layer Header */}
-                    <div className="group sticky top-0 z-10 surface-translucent flex h-10 items-center justify-between border-b border-white/[0.06] px-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+                    <div className="group sticky top-0 z-10 flex h-9 items-center justify-between gap-3 border-b border-white/[0.04] bg-[#0F1012] px-5">
                       <button
                         type="button"
                         onClick={() => toggleSection(section.sectionName)}
@@ -1083,26 +1149,34 @@ export function MonitorsPage() {
                             items,
                           });
                         }}
-                        className="flex h-full flex-1 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                        className="flex h-full min-w-0 flex-1 items-center gap-3.5 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                       >
                         {isCollapsed ? (
-                          <ChevronRight className="h-4 w-4 text-[#7A8089]" />
+                          <ChevronRight className="h-4 w-4 shrink-0 text-[#7A8089]" />
                         ) : (
-                          <ChevronDown className="h-4 w-4 text-[#7A8089]" />
+                          <ChevronDown className="h-4 w-4 shrink-0 text-[#7A8089]" />
                         )}
-                        <StatusDot state={section.state} />
-                        <span className="text-[13.5px] font-semibold text-[#EDEDEF]">
-                          {section.sectionName}
-                        </span>
-                        <span className="font-mono-tabular text-[12px] text-[#7A8089]">
-                          {section.items.length}{' '}
-                          {section.items.length === 1
-                            ? 'endpoint'
-                            : 'endpoints'}
+                        <span className="flex min-w-0 items-baseline gap-2">
+                          <span className="truncate text-[13px] font-medium text-[#EDEDEF]">
+                            {section.sectionName}
+                          </span>
+                          <span className="font-mono-tabular text-[12px] text-[#7A8089]">
+                            {section.items.length}
+                          </span>
+                          {section.downCount > 0 ? (
+                            <span className="shrink-0 text-[12px] text-[#EF4444]">
+                              {section.downCount} down
+                            </span>
+                          ) : null}
+                          {section.degradedCount > 0 ? (
+                            <span className="shrink-0 text-[12px] text-[#F59E0B]">
+                              {section.degradedCount} degraded
+                            </span>
+                          ) : null}
                         </span>
                       </button>
 
-                      <div className="flex items-center gap-4">
+                      <div className="flex shrink-0 items-center gap-3">
                         {groupingMode === 'project' ? (
                           <button
                             type="button"
@@ -1116,7 +1190,12 @@ export function MonitorsPage() {
                           </button>
                         ) : null}
 
-                        <span className="font-mono-tabular text-[12.5px] text-[#8A8F98]">
+                        <span
+                          title="90-day uptime across this group"
+                          className={`font-mono-tabular text-[12px] text-[#7A8089] ${
+                            viewMode === 'list' ? 'monitor-group-uptime' : ''
+                          }`}
+                        >
                           {formatUptimePct(section.sectionUptimePct)}
                         </span>
                       </div>
@@ -1124,7 +1203,7 @@ export function MonitorsPage() {
 
                     {!isCollapsed ? (
                       viewMode === 'grid' ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 p-6 pt-3">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5 px-5 py-3">
                           {section.items.map((monitor) => (
                             <MonitorCard
                               key={monitor.key}
@@ -1134,6 +1213,8 @@ export function MonitorsPage() {
                               isFlashed={flashedKeys.has(monitor.key)}
                               onSelect={handleSelectRow}
                               onToggleCheck={handleToggleCheck}
+                              isSelectionActive={isSelectionActive}
+                              showProject={groupingMode !== 'project'}
                               onRunCheck={runCheckNow}
                               onContextMenu={handleRowContextMenu}
                             />
@@ -1144,6 +1225,8 @@ export function MonitorsPage() {
                           <MonitorRow
                             key={monitor.key}
                             monitor={monitor}
+                            nowEpoch={nowEpoch}
+                            isSelectionActive={isSelectionActive}
                             density={densityMode}
                             isSelected={monitor.key === selectedMonitorKey}
                             isChecked={selectedMonitorKeys.has(monitor.key)}

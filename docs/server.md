@@ -50,9 +50,14 @@ Phase 2 and Phase 3 introduce encrypted secret storage, durable notification del
 - Tokens are `khb_...` high-entropy bearer secrets stored SHA-256 hashed (`heartbeat_tokens`), redacted from access logs (`/api/heartbeat/[REDACTED]`), and return uniform `404` responses when invalid or inactive.
 - If no pulse arrives within `expected_every_seconds + grace_seconds` from engine start or the previous pulse, the engine records `HEARTBEAT_MISSED` (`DOWN`) through the standard anti-flapping state machine.
 
+## Metrics and Badges
+
+- `GET /metrics` returns the Prometheus text format and requires the same authentication as the management API. Set `authorization.credentials` to `KORU_API_TOKEN` in the scrape config. Labels are `key`, `name`, `project`, and `type`; targets are never included. `koru_monitor_up` has no sample for paused, maintenance, or unconfirmed monitors.
+- `GET /status/badge/:key.svg` returns a public SVG badge with state and 90-day uptime. It works only for monitors published on the status page. Unpublished and unknown keys return the same `404`.
+
 ## Security Boundaries
 
-- All `/api/workspace`, `/api/monitors`, `/api/incidents`, `/api/channels`, `/api/telemetry`, and `/api/events` routes require a valid `koru_session` (`HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS) or `Authorization: Bearer <KORU_API_TOKEN>`.
+- All `/api/workspace`, `/api/monitors`, `/api/incidents`, `/api/channels`, `/api/telemetry`, `/api/events`, and `/metrics` routes require a valid `koru_session` (`HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS) or `Authorization: Bearer <KORU_API_TOKEN>`.
 - Browser session mutations validate the `Origin` header against the request host or `KORU_ORIGIN`.
 - YAML-owned monitors reject UI/API configuration, mode, and status-page publication changes with `409 Conflict` while permitting immediate active checks (`POST /api/monitors/:key/check`).
-- Public surface is restricted to `/healthz`, `/status`, `/api/public/status`, `/api/public/events`, and `/api/heartbeat/:token[/fail]`. Public payloads strip targets, internal IPs, ports, headers, raw errors, and tokens.
+- Public surface is restricted to `/healthz`, `/status`, `/api/public/status`, `/api/public/events`, `/status/badge/:key.svg`, and `/api/heartbeat/:token[/fail]`. Public payloads strip targets, internal IPs, ports, headers, raw errors, and tokens.

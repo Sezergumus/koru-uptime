@@ -96,7 +96,7 @@ Histogram version 1 uses 1 ms upper-edge bins through 300,000 ms. Larger finite 
 ## 7. Security Rules
 
 - All management reads, writes, and private SSE require auth (scrypt-hashed admin password, `HttpOnly` + `Secure` + `SameSite=Strict` session cookie). Production serving requires HTTPS directly or through a trusted reverse proxy. State-changing browser requests also validate Origin. CLI/automation uses `KORU_API_TOKEN` compared with `crypto.timingSafeEqual` after checking equal buffer lengths.
-- Public surface is limited to: `/status`, its sanitized SSE stream, `/healthz`, `/api/heartbeat/:token[/fail]`.
+- Public surface is limited to: `/status`, its sanitized SSE stream, `/status/badge/:key.svg` (published monitors only), `/healthz`, `/api/heartbeat/:token[/fail]`.
 - Notification secrets are AES-256-GCM encrypted with `KORU_SECRET_KEY`. In `koru.yml`, secrets are `${ENV_VAR}` references only.
 - The public status stream must never include targets, IPs, headers, or error bodies.
 - `DEMO_MODE`: all mutations → `403`, probes limited to seeded monitors, notifications disabled.
@@ -112,6 +112,7 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 ### 8.1 Design Philosophy
 
 - **Built for developers, not for executives.** No vanity dashboards, giant gauges, neon glows, or "NOC wall" aesthetics. Engineers want signal, speed, and density.
+- **One expressive screen.** Overview (`/`) may use a large headline, health-tinted light, and the 90-day spiral. Its color still comes only from health state, and every figure must lead to an action or a detail. All other screens stay calm and dense.
 - **Calm by default, loud only when it matters.** The UI is quiet grayscale until something is wrong, then color carries the message instantly.
 - **Speed is a design feature.** Every interaction feels instant: optimistic updates, no full-page spinners, no layout shift when live data arrives.
 - **Keyboard-first, mouse-friendly.** Everything is reachable with the keyboard; the mouse is optional, never required.
@@ -138,7 +139,7 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 - **Lists over cards.** Monitors are single-line rows: status dot · name · protocol badge · target · 90-day micro bar · live latency.
 - **Inspector drawer, not modals.** Selecting a row opens a `420px` right-side inspector; the list stays visible. Modals only for destructive confirmation.
 - **Command palette (`Cmd/Ctrl+K`)** is the primary navigation and action hub: search monitors, run a probe now, pause/resume, toggle maintenance, jump to views, copy heartbeat URL.
-- **Keyboard shortcuts** (shown in tooltips and the palette): `J/K` move selection, `Enter` open, `Esc` close, `N` new monitor, `E` edit, `P` pause, `R` run check now, `G` then `M/I/S` go to Monitors/Incidents/Settings, `?` shortcut cheat sheet.
+- **Keyboard shortcuts** (shown in tooltips and the palette): `J/K` move selection, `Enter` open, `Esc` close, `N` new monitor, `E` edit, `P` pause, `R` run check now, `G` then `O/M/I/S` go to Overview/Monitors/Incidents/Settings, `?` shortcut cheat sheet.
 - **Live updates are subtle.** SSE changes update values in place with a brief highlight; never reorder rows unexpectedly under the cursor.
 - **Empty states teach.** First-run screens show exactly what to do: add a monitor, or paste a `koru.yml`, or copy a `curl` heartbeat example.
 - **Copy-friendly everywhere.** One-click copy for heartbeat URLs, `curl` snippets, monitor keys, and webhook signatures examples.

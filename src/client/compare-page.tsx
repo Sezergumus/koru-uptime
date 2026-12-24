@@ -61,7 +61,7 @@ function computeBudgetSummary(monitor: ClientMonitor) {
   const allowedSeconds = 30 * 86400 * 0.001; // 99.9% SLO over 30d = 43m 12s
   let observed = 0;
   let downtime = 0;
-  for (const b of monitor.dailyRollups.slice(0, 30)) {
+  for (const b of monitor.dailyRollups.slice(-30)) {
     const up = b.seconds.UP ?? 0;
     const deg = b.seconds.DEGRADED ?? 0;
     const down = b.seconds.DOWN ?? 0;
@@ -157,7 +157,7 @@ function EndpointCompareCard(props: {
       {/* Typographic KPI Row */}
       <div className="grid grid-cols-3 gap-4 border-y border-white/[0.06] py-3.5">
         <div>
-          <div className="text-[11px] text-[#8A8F98]">30d Availability</div>
+          <div className="text-[11px] text-[#8A8F98]">90d uptime</div>
           <div className="mt-1 font-mono-tabular text-[18px] font-semibold text-[#EDEDEF]">
             {formatUptimePct(uptime)}
           </div>
@@ -748,7 +748,7 @@ export function ComparePage() {
 
               <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
-                  30d Availability
+                  90d uptime
                 </span>
                 <span className="col-span-3 text-[#EDEDEF]">
                   {formatUptimePct(uptimeA)}

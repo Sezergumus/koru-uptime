@@ -1,11 +1,11 @@
 # Koru project status
 
-Last updated: 2026-12-16.
+Last updated: 2026-12-24.
 
 ## Saved checkpoint
 
 - Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
-- Latest verification is recorded below: 197 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
+- Latest verification is recorded below: 198 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
 - All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
 
 ## Working agreement
@@ -126,7 +126,22 @@ Last updated: 2026-12-16.
 - Updated repository license references to `MIT` (2026-12-16): aligned `LICENSE`, `README.md`, `package.json`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` to `MIT`.
 - Replaced static test TLS `.pem` fixtures with runtime-generated ephemeral self-signed certificates in `test/helpers.ts`, replaced hex-looking mock heartbeat previews with `hb_example_*` helpers, and replaced hardcoded test token/password literals with runtime-generated ephemeral values (2026-12-16).
 
+- Dashboard redesign, approved by the owner (2026-12-24):
+  - Added the Overview home page at `/` (`overview-page.tsx`, `overview-hero.tsx`, `koru-spiral.tsx`): current status, 90-day spiral with per-day details, issues, project health, and recent activity. Unknown routes now open Overview; `G O`, the sidebar, and the command palette link to it.
+  - Refined the Monitors list: one-row header, Display menu (`display-menu.tsx`), sortable aligned columns, inline diagnostics, and narrow-screen layouts with overlay navigation and inspector.
+  - Added authenticated Prometheus `GET /metrics` (`src/server/metrics.ts`), public SVG badges for published monitors at `/status/badge/:key.svg` (`src/server/badge.ts`), and a Settings Integrations section.
+  - Prototyped but not included by owner decision: scheduled maintenance, incident acknowledgment and notes, repeat reminders, and monitor dependencies.
+
 ## Verification evidence
+
+Verified locally on Windows after the dashboard redesign (2026-12-24):
+
+- `pnpm.cmd typecheck`: passed. `pnpm.cmd test`: 198 passed. `pnpm.cmd build`: passed. `pnpm.cmd test:dist`: 9 passed.
+- `pnpm.cmd lint`: fails on one existing formatting error in `website/components/quick-start.tsx`, not touched by this work; 15 existing warnings.
+- Compiled `koru serve` with one healthy and one failing local monitor: login, live Overview, and `/metrics` checked in headless Chrome and curl. Overview and Monitors were also checked with sample data at desktop and phone widths.
+- Not rerun: the 200-monitor benchmark and the 220-monitor UI preset.
+
+Historical checks before the redesign:
 
 Verified locally on Windows (`win32` x64) with Node `24.9.0` and pnpm `12.6.0` against the ephemeral TLS fixture and test/mock credential cleanup (2026-12-16):
 

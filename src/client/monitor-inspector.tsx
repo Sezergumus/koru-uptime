@@ -17,6 +17,7 @@ import { CopyButton } from './copy-button.tsx';
 import { ErrorBudgetBar } from './error-budget-bar.tsx';
 import {
   computeTimeWeightedUptimePct,
+  formatDurationSeconds,
   formatLatencyMs,
   formatMonitorTarget,
   formatRelativeTime,
@@ -47,11 +48,11 @@ const INSPECTOR_TABS: readonly SegmentedOption<InspectorSection>[] = [
     label: (
       <>
         <Terminal className="h-3.5 w-3.5" />
-        <span>CLI Simulator</span>
+        <span>CLI</span>
       </>
     ),
   },
-  { value: 'config', label: 'YAML & Config' },
+  { value: 'config', label: 'Config' },
 ];
 
 export function MonitorInspector(props: {
@@ -105,10 +106,10 @@ export function MonitorInspector(props: {
   return (
     <aside
       aria-label="Monitor inspector"
-      className="surface-drawer-right flex h-full w-[450px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012] text-[#EDEDEF]"
+      className="surface-drawer-right flex h-full w-[420px] max-w-full shrink-0 flex-col border-l border-white/[0.08] max-[1023px]:absolute max-[1023px]:inset-y-0 max-[1023px]:right-0 max-[1023px]:z-40 bg-[#0F1012] text-[#EDEDEF]"
     >
       {/* Header */}
-      <div className="border-b border-white/[0.06] px-5 pt-4 pb-4 space-y-3.5">
+      <div className="border-b border-white/[0.06] px-5 pt-3.5 pb-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <StatusBadge state={visualState} />
@@ -226,28 +227,45 @@ export function MonitorInspector(props: {
             {/* Issue box: only shown when unhealthy */}
             {(visualState === 'DOWN' || visualState === 'DEGRADED') &&
             monitor.lastDiagnostic !== null ? (
-              <div className="rounded-[6px] border border-white/[0.08] bg-[#08090A] p-3.5 space-y-1">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#EDEDEF]">
-                  <StatusDot state={visualState} />
-                  <span>{monitor.lastErrorCode ?? visualState}</span>
-                </div>
-                <p className="text-[13px] text-[#8A8F98]">
+              <div className="space-y-1 rounded-[6px] border border-white/[0.08] bg-[#08090A] p-3">
+                <p className="text-[13px] font-medium text-[#EDEDEF]">
                   {monitor.lastDiagnostic}
                 </p>
+                <div className="flex items-center justify-between gap-3 font-mono-tabular text-[12px] text-[#8A8F98]">
+                  <span
+                    className={
+                      visualState === 'DOWN'
+                        ? 'text-[#EF4444]'
+                        : 'text-[#F59E0B]'
+                    }
+                  >
+                    {monitor.lastErrorCode ?? visualState}
+                  </span>
+                  {monitor.lastTransitionAt !== null ? (
+                    <span
+                      title={`Since ${formatUtcTimestamp(monitor.lastTransitionAt)}`}
+                    >
+                      for{' '}
+                      {formatDurationSeconds(
+                        nowEpoch - monitor.lastTransitionAt,
+                      )}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
             {/* 3 Clean Summary Metrics */}
-            <div className="grid grid-cols-3 gap-4 border-b border-white/[0.06] pb-5">
+            <div className="grid grid-cols-3 gap-4">
               <div>
                 <div className="text-[12px] text-[#8A8F98]">90d uptime</div>
-                <div className="mt-1 font-mono-tabular text-[16px] font-semibold text-[#EDEDEF]">
+                <div className="mt-1 font-mono-tabular text-[16px] font-medium text-[#EDEDEF]">
                   {formatUptimePct(ninetyDayUptime)}
                 </div>
               </div>
               <div>
-                <div className="text-[12px] text-[#8A8F98]">Latency (p95)</div>
-                <div className="mt-1 font-mono-tabular text-[16px] font-semibold text-[#EDEDEF]">
+                <div className="text-[12px] text-[#8A8F98]">p95 latency</div>
+                <div className="mt-1 font-mono-tabular text-[16px] font-medium text-[#EDEDEF]">
                   {formatLatencyMs(monitor.hourlyP95Ms)}
                 </div>
               </div>
@@ -255,7 +273,7 @@ export function MonitorInspector(props: {
                 <div className="text-[12px] text-[#8A8F98]">Checked</div>
                 <div
                   title={formatUtcTimestamp(monitor.lastCheckedAt)}
-                  className="mt-1 font-mono-tabular text-[16px] font-semibold text-[#EDEDEF]"
+                  className="mt-1 font-mono-tabular text-[16px] font-medium text-[#EDEDEF]"
                 >
                   {formatRelativeTime(monitor.lastCheckedAt, nowEpoch)}
                 </div>
@@ -269,10 +287,9 @@ export function MonitorInspector(props: {
             <LatencySparkline buckets={monitor.hourlyRollups} />
 
             {/* Latency Percentile Distribution (p50 / p90 / p95 / p99) */}
-            <LatencyPercentileBar
-              samples={monitor.recentChecks}
-              fallbackP95={monitor.hourlyP95Ms}
-            />
+            {monitor.recentChecks.length > 0 ? (
+              <LatencyPercentileBar samples={monitor.recentChecks} flat />
+            ) : null}
 
             {/* SLO Error Budget Burn Bar */}
             <ErrorBudgetBar monitor={monitor} />

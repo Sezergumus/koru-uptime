@@ -27,10 +27,21 @@ const PROTOCOL_META: Record<
 
 export function ProtocolBadge(props: {
   readonly protocol: ClientProtocol;
-  readonly compact?: boolean;
+  readonly plain?: boolean;
 }) {
   const meta = PROTOCOL_META[props.protocol];
   const Icon = meta.icon;
+
+  if (props.plain) {
+    return (
+      <span
+        title={meta.title}
+        className="font-mono-tabular text-[11px] text-[#7A8089]"
+      >
+        {meta.code}
+      </span>
+    );
+  }
 
   return (
     <span

@@ -8,6 +8,7 @@ import { LoginPage } from './login-page.tsx';
 import { MonitorFormDrawer } from './monitor-form-drawer.tsx';
 import { MonitorStoreProvider, useMonitorStore } from './monitor-store.tsx';
 import { MonitorsPage } from './monitors-page.tsx';
+import { OverviewPage } from './overview-page.tsx';
 import { PublicStatusPage } from './public-status-page.tsx';
 import { SettingsPage } from './settings-page.tsx';
 import { ShortcutsDialog } from './shortcuts-dialog.tsx';
@@ -41,13 +42,13 @@ function AppRoutes() {
     <>
       <AppShell>
         <Routes>
-          <Route path="/" element={<Navigate to="/monitors" replace />} />
+          <Route path="/" element={<OverviewPage />} />
           <Route path="/monitors" element={<MonitorsPage />} />
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/status" element={<PublicStatusPage />} />
-          <Route path="*" element={<Navigate to="/monitors" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
       <MonitorFormDrawer />

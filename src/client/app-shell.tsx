@@ -7,7 +7,9 @@ import {
   FolderGit2,
   Globe,
   HelpCircle,
+  LayoutDashboard,
   LogOut,
+  Menu,
   Play,
   Plus,
   Settings,
@@ -21,6 +23,11 @@ import { KoruLogo, useDynamicFavicon } from './koru-logo.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { StatusDot } from './status-dot.tsx';
 import { ToastViewport } from './toast-viewport.tsx';
+
+const PALETTE_SHORTCUT =
+  typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
+    ? '⌘K'
+    : 'Ctrl K';
 
 export function AppShell(props: { readonly children: ReactNode }) {
   const {
@@ -50,6 +57,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
   const gChordActiveRef = useRef(false);
   const gChordTimerRef = useRef<number | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [isNavOpen, setNavOpen] = useState(false);
 
   const downCount = monitors.filter(
     (m) => m.mode === 'ACTIVE' && m.health === 'DOWN',
@@ -160,7 +168,10 @@ export function AppShell(props: { readonly children: ReactNode }) {
           window.clearTimeout(gChordTimerRef.current);
         }
         const key = event.key.toLowerCase();
-        if (key === 'm') {
+        if (key === 'o') {
+          event.preventDefault();
+          navigate('/');
+        } else if (key === 'm') {
           event.preventDefault();
           navigate('/monitors');
         } else if (key === 'i') {
@@ -189,6 +200,20 @@ export function AppShell(props: { readonly children: ReactNode }) {
     setShortcutsOpen,
   ]);
 
+  useEffect(() => {
+    if (!isNavOpen) {
+      return;
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopImmediatePropagation();
+        setNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEscape, true);
+    return () => window.removeEventListener('keydown', handleEscape, true);
+  }, [isNavOpen]);
+
   const overallState =
     downCount > 0 ? 'DOWN' : degradedCount > 0 ? 'DEGRADED' : 'UP';
 
@@ -196,8 +221,15 @@ export function AppShell(props: { readonly children: ReactNode }) {
 
   const navItems = [
     {
+      to: '/',
+      label: 'Overview',
+      icon: LayoutDashboard,
+      count: null as number | null,
+      isDanger: false,
+    },
+    {
       to: '/monitors',
-      label: 'All monitors',
+      label: 'Monitors',
       icon: Activity,
       count: monitors.length,
       isDanger: false,
@@ -225,13 +257,24 @@ export function AppShell(props: { readonly children: ReactNode }) {
     },
   ];
 
-  const isOnMonitors =
-    location.pathname === '/monitors' || location.pathname === '/';
+  const isOnMonitors = location.pathname === '/monitors';
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#08090A] text-[#EDEDEF]">
-      {/* Obsidian Left Sidebar */}
-      <aside className="flex w-[236px] shrink-0 flex-col bg-[#08090A] px-3 py-3">
+      {/* Sidebar: docked on wide screens, an overlay below 900px */}
+      {isNavOpen ? (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setNavOpen(false)}
+          className="surface-backdrop fixed inset-0 z-40 bg-black/60 min-[900px]:hidden"
+        />
+      ) : null}
+      <aside
+        className={`w-[220px] shrink-0 flex-col bg-[#08090A] px-2.5 py-3 max-[899px]:fixed max-[899px]:inset-y-0 max-[899px]:left-0 max-[899px]:z-50 max-[899px]:w-[260px] max-[899px]:border-r max-[899px]:border-white/[0.08] min-[900px]:flex ${
+          isNavOpen ? 'flex' : 'hidden'
+        }`}
+      >
         <div className="flex h-10 items-center justify-between px-2.5">
           <div className="flex items-center gap-2.5">
             <KoruLogo
@@ -257,15 +300,18 @@ export function AppShell(props: { readonly children: ReactNode }) {
         <div className="mt-2 mb-3 px-0.5">
           <button
             type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-            className="btn-tactile flex h-9 w-full items-center justify-between rounded-[6px] border border-white/[0.07] bg-[#0F1012] px-3 text-[13px] text-[#8A8F98] hover:border-white/[0.14] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+            onClick={() => {
+              setNavOpen(false);
+              setCommandPaletteOpen(true);
+            }}
+            className="btn-tactile flex h-8 w-full items-center justify-between rounded-[5px] border border-white/[0.07] bg-[#0F1012] px-2.5 text-[13px] text-[#8A8F98] hover:border-white/[0.14] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
           >
             <span className="inline-flex items-center gap-2">
               <Command className="h-3.5 w-3.5 text-[#7A8089]" />
               <span>Search or jump...</span>
             </span>
             <kbd className="font-mono-tabular text-[11.5px] text-[#7A8089]">
-              ⌘K
+              {PALETTE_SHORTCUT}
             </kbd>
           </button>
         </div>
@@ -283,11 +329,12 @@ export function AppShell(props: { readonly children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 onClick={() => {
+                  setNavOpen(false);
                   if (item.to === '/monitors') {
                     setSelectedProjectFilter(null);
                   }
                 }}
-                className={`pressable flex h-8.5 items-center justify-between rounded-[6px] px-2.5 text-[13.5px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                className={`pressable flex h-8 items-center justify-between rounded-[5px] px-2.5 text-[13px] font-medium focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                   isActive
                     ? 'bg-[#141518] text-[#EDEDEF]'
                     : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
@@ -336,6 +383,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                   key={proj.name}
                   type="button"
                   onClick={() => {
+                    setNavOpen(false);
                     setSelectedProjectFilter(isSelected ? null : proj.name);
                     if (!isOnMonitors) {
                       navigate('/monitors');
@@ -389,14 +437,18 @@ export function AppShell(props: { readonly children: ReactNode }) {
                       ],
                     });
                   }}
-                  className={`pressable flex h-8.5 w-full items-center justify-between rounded-[6px] px-2.5 text-left text-[13px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                  className={`pressable flex h-8 w-full items-center justify-between rounded-[5px] px-2.5 text-left text-[13px] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     isSelected
                       ? 'bg-[#141518] font-medium text-[#EDEDEF]'
                       : 'text-[#8A8F98] hover:bg-[#141518]/60 hover:text-[#EDEDEF]'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <StatusDot state={proj.state} />
+                    {proj.state === 'UP' ? (
+                      <span className="h-2 w-2 shrink-0 rounded-full border border-white/25" />
+                    ) : (
+                      <StatusDot state={proj.state} />
+                    )}
                     <span className="truncate">{proj.name}</span>
                   </span>
                   <span className="ml-2 shrink-0 font-mono-tabular text-[11.5px] text-[#7A8089]">
@@ -409,9 +461,9 @@ export function AppShell(props: { readonly children: ReactNode }) {
         </div>
 
         {/* Mini System Summary Widget + Live Telemetry Ticker */}
-        <div className="mx-0.5 mb-2.5 rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-2.5 space-y-2">
+        <div className="mb-2.5 space-y-1 px-2.5">
           <div className="flex items-center justify-between text-[11.5px]">
-            <span className="font-medium text-[#8A8F98]">90d Availability</span>
+            <span className="font-medium text-[#8A8F98]">90d uptime</span>
             <span className="font-mono-tabular font-medium text-[#EDEDEF]">
               {formatUptimePct(overallUptimePct)}
             </span>
@@ -425,7 +477,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
           </div>
 
           {lastProbeTicker ? (
-            <div className="flex items-center gap-1.5 border-t border-white/[0.04] pt-1.5 font-mono text-[10.5px]">
+            <div className="flex items-center gap-1.5 font-mono text-[11px]">
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   lastProbeTicker.status === 'DOWN'
@@ -435,7 +487,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                       : 'bg-[#10B981]'
                 }`}
               />
-              <span className="truncate text-[#EDEDEF] max-w-[120px]">
+              <span className="min-w-0 flex-1 truncate text-[#7A8089]">
                 {lastProbeTicker.name}
               </span>
               <span
@@ -444,7 +496,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
                     ? 'text-[#EF4444]'
                     : lastProbeTicker.status === 'DEGRADED'
                       ? 'text-[#F59E0B]'
-                      : 'text-[#10B981]'
+                      : 'text-[#7A8089]'
                 }`}
               >
                 {lastProbeTicker.latencyMs}ms
@@ -484,8 +536,23 @@ export function AppShell(props: { readonly children: ReactNode }) {
       </aside>
 
       {/* Inset Rounded Workspace Surface */}
-      <div className="flex min-w-0 flex-1 py-2 pr-2">
-        <div className="workspace-inset flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-white/[0.07]">
+      <div className="flex min-w-0 flex-1 flex-col py-2 pr-2 max-[899px]:p-0">
+        <div className="hidden h-12 shrink-0 items-center gap-2.5 px-3 max-[899px]:flex">
+          <button
+            type="button"
+            aria-label="Open navigation"
+            aria-expanded={isNavOpen}
+            onClick={() => setNavOpen(true)}
+            className="pressable inline-flex h-9 w-9 items-center justify-center rounded-[5px] text-[#8A8F98] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <KoruLogo state={overallState} size={18} className="shrink-0" />
+          <span className="text-[14px] font-semibold tracking-tight">
+            {KORU_BRAND.name}
+          </span>
+        </div>
+        <div className="workspace-inset flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[8px] border max-[899px]:rounded-none max-[899px]:border-x-0 max-[899px]:border-b-0 border-white/[0.07]">
           <main className="flex min-h-0 flex-1 overflow-hidden">
             {props.children}
           </main>

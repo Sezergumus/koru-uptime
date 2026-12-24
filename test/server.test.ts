@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import { runServe } from '../src/cli/serve.ts';
 import { runSetup } from '../src/cli/setup.ts';
 import { runStatus } from '../src/cli/status.ts';
+import { renderBadgeSvg } from '../src/server/badge.ts';
+import { renderMetrics } from '../src/server/metrics.ts';
 import { ephemeralTestToken, httpFixture } from './helpers.ts';
 import { nodeScript, temporaryStorage } from './storageHelpers.ts';
 
@@ -267,6 +269,40 @@ monitors:
     };
     assert.equal(statusPayload.monitors.length, 3);
 
+    // Metrics need auth and never expose targets.
+    assert.equal((await fetch(`${readyUrl}/metrics`)).status, 401);
+    const metricsRes = await fetch(`${readyUrl}/metrics`, {
+      headers: { authorization: `Bearer ${apiToken}` },
+    });
+    assert.equal(metricsRes.status, 200);
+    assert.match(
+      metricsRes.headers.get('content-type') ?? '',
+      /^text\/plain; version=0\.0\.4/,
+    );
+    const metrics = await metricsRes.text();
+    assert.match(metrics, /^# TYPE koru_monitor_up gauge$/m);
+    assert.match(
+      metrics,
+      /^koru_monitor_active\{key="yaml-private",name="Private Admin Probe",project="Internal",type="HTTP"\} 1$/m,
+    );
+    assert.ok(!metrics.includes('127.0.0.1'));
+    assert.ok(!metrics.includes(apiSecret));
+
+    // Badges are public only for published monitors; others look nonexistent.
+    const badgeRes = await fetch(`${readyUrl}/status/badge/yaml-api.svg`);
+    assert.equal(badgeRes.status, 200);
+    assert.match(badgeRes.headers.get('content-type') ?? '', /image\/svg\+xml/);
+    assert.equal(
+      badgeRes.headers.get('cross-origin-resource-policy'),
+      'cross-origin',
+    );
+    assert.match(await badgeRes.text(), /Public API Health: up/);
+    const hidden = await fetch(`${readyUrl}/status/badge/yaml-private.svg`);
+    const missing = await fetch(`${readyUrl}/status/badge/nope.svg`);
+    assert.equal(hidden.status, 404);
+    assert.equal(missing.status, 404);
+    assert.equal(await hidden.text(), await missing.text());
+
     // 7. Logout revokes session.
     const logoutRes = await fetch(`${readyUrl}/api/auth/logout`, {
       method: 'POST',
@@ -306,6 +342,31 @@ monitors:
   assert.ok(!combinedLogs.includes(apiSecret));
   assert.ok(!combinedLogs.includes('khb_invalid_token_xyz'));
   assert.match(combinedLogs, /\/api\/heartbeat\/\[REDACTED\]/);
+});
+
+test('metrics and badges escape monitor names', () => {
+  const name = 'A "quoted" <b>&\\ name';
+  const storage = {
+    listMonitors: () => [
+      {
+        key: 'k',
+        name,
+        project: 'P',
+        mode: 'PAUSED',
+        config: { type: 'HTTP' },
+      },
+    ],
+    getState: () => ({ health: 'DOWN' }),
+    listChecks: () => [],
+  } as unknown as Parameters<typeof renderMetrics>[0];
+  const metrics = renderMetrics(storage, '1.0.0', 42);
+  assert.ok(metrics.includes('name="A \\"quoted\\" <b>&\\\\ name"'));
+  // A paused monitor must not report as down.
+  assert.ok(!metrics.includes('koru_monitor_up'));
+  const svg = renderBadgeSvg(name, 'up', 99.95);
+  assert.ok(svg.includes('A &quot;quoted&quot; &lt;b&gt;&amp;'));
+  assert.ok(!svg.includes('<b>'));
+  assert.match(svg, /up 99\.95%/);
 });
 
 test('koru status does not import SQLite or Express', async (t) => {

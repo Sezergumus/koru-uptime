@@ -1,7 +1,6 @@
 // Renders an SLO Error Budget Burn Bar tracking allowable vs consumed downtime over 30 days.
-import { AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { computeTimeWeightedUptimePct, formatUptimePct } from './formatters.ts';
+import { computeTimeWeightedUptimePct } from './formatters.ts';
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -45,7 +44,7 @@ export function ErrorBudgetBar(props: { readonly monitor: ClientMonitor }) {
     let totalObservedSeconds = 0;
     let downtimeSeconds = 0;
 
-    for (const bucket of monitor.dailyRollups.slice(0, 30)) {
+    for (const bucket of monitor.dailyRollups.slice(-30)) {
       const up = bucket.seconds.UP ?? 0;
       const deg = bucket.seconds.DEGRADED ?? 0;
       const down = bucket.seconds.DOWN ?? 0;
@@ -85,45 +84,19 @@ export function ErrorBudgetBar(props: { readonly monitor: ClientMonitor }) {
     ? 'text-[#EF4444]'
     : stats.isAtRisk
       ? 'text-[#F59E0B]'
-      : 'text-[#10B981]';
+      : 'text-[#8A8F98]';
 
   return (
-    <div className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] p-3 space-y-2.5">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-[#EDEDEF]">
-            SLO Error Budget (30d)
+        <span className="text-[13px] font-medium text-[#EDEDEF]">
+          Error budget
+          <span className="ml-2 text-[12px] font-normal text-[#7A8089]">
+            30 days
           </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
-              stats.isExhausted
-                ? 'border border-[#EF4444]/25 bg-[#EF4444]/10 text-[#EF4444]'
-                : stats.isAtRisk
-                  ? 'border border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#F59E0B]'
-                  : 'border border-[#10B981]/25 bg-[#10B981]/10 text-[#10B981]'
-            }`}
-          >
-            {stats.isExhausted ? (
-              <>
-                <ShieldAlert className="h-3 w-3" />
-                <span>Budget Exhausted</span>
-              </>
-            ) : stats.isAtRisk ? (
-              <>
-                <AlertCircle className="h-3 w-3" />
-                <span>At Risk</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-3 w-3" />
-                <span>Healthy</span>
-              </>
-            )}
-          </span>
-        </div>
-
+        </span>
         <SegmentedControl<SloTarget>
-          ariaLabel="SLO Target"
+          ariaLabel="SLO target"
           size="xs"
           value={targetKey}
           options={SLO_OPTIONS}
@@ -131,63 +104,29 @@ export function ErrorBudgetBar(props: { readonly monitor: ClientMonitor }) {
         />
       </div>
 
-      {/* Burn Bar (compositor scaleX) */}
-      <div className="space-y-1">
-        <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
-          <div
-            style={{ transform: `scaleX(${stats.consumedPct / 100})` }}
-            className={`h-full w-full origin-left transition-transform duration-200 ease-[var(--ease-out)] ${
-              stats.isExhausted
-                ? 'bg-[#EF4444]'
-                : stats.isAtRisk
-                  ? 'bg-[#F59E0B]'
-                  : 'bg-[#10B981]'
-            }`}
-          />
-        </div>
-        <div className="flex items-center justify-between text-[11px] text-[#8A8F98]">
-          <span>
-            Consumed:{' '}
-            <strong className="font-mono-tabular text-[#EDEDEF]">
-              {formatDurationSeconds(stats.downtimeSeconds)}
-            </strong>
-          </span>
-          <span>
-            Remaining:{' '}
-            <strong className={`font-mono-tabular ${budgetTextColor}`}>
-              {formatDurationSeconds(stats.remainingBudgetSeconds)} (
-              {stats.remainingPct.toFixed(1)}%)
-            </strong>
-          </span>
-        </div>
+      {/* Burn bar (compositor scaleX) stays neutral until the budget is at risk */}
+      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+        <div
+          style={{ transform: `scaleX(${stats.consumedPct / 100})` }}
+          className={`h-full w-full origin-left transition-transform duration-200 ease-[var(--ease-out)] ${
+            stats.isExhausted
+              ? 'bg-[#EF4444]'
+              : stats.isAtRisk
+                ? 'bg-[#F59E0B]'
+                : 'bg-white/50'
+          }`}
+        />
       </div>
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-3 gap-2 border-t border-white/[0.04] pt-2 font-mono-tabular text-[11px]">
-        <div>
-          <div className="text-micro text-[10.5px] text-[#7A8089]">
-            Target SLO
-          </div>
-          <div className="text-[#EDEDEF]">{formatUptimePct(target * 100)}</div>
-        </div>
-        <div>
-          <div className="text-micro text-[10.5px] text-[#7A8089]">
-            Allowed Downtime
-          </div>
-          <div className="text-[#EDEDEF]">
-            {formatDurationSeconds(stats.allowedDowntimeSeconds)}
-          </div>
-        </div>
-        <div>
-          <div className="text-micro text-[10.5px] text-[#7A8089]">
-            30d Availability
-          </div>
-          <div className="text-[#EDEDEF]">
-            {formatUptimePct(
-              computeTimeWeightedUptimePct(monitor.dailyRollups),
-            )}
-          </div>
-        </div>
+      <div className="flex items-center justify-between font-mono-tabular text-[12px] text-[#8A8F98]">
+        <span>
+          {formatDurationSeconds(stats.downtimeSeconds)} of{' '}
+          {formatDurationSeconds(stats.allowedDowntimeSeconds)} used
+        </span>
+        <span className={budgetTextColor}>
+          {stats.isExhausted
+            ? 'exhausted'
+            : `${stats.remainingPct.toFixed(1)}% left`}
+        </span>
       </div>
     </div>
   );

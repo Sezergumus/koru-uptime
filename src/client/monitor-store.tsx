@@ -267,8 +267,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
             id: 1,
             kind: 'error',
             message:
-              'Billing & Ledger · Stripe Webhook Ingress (/webhooks/stripe/ingress) is not responding (HTTP 502).',
-            monitorKey: 'stripe-webhook-ingress',
+              'Billing & Ledger · Webhook Ingest (/webhooks/health) is not responding (HTTP 503).',
+            monitorKey: 'billing-webhook-worker',
           },
         ]);
         return;

@@ -6,6 +6,7 @@ import {
   Database,
   FolderGit2,
   Globe,
+  LayoutDashboard,
   Pause,
   Play,
   Plus,
@@ -165,6 +166,17 @@ export function CommandPalette() {
         onSelect: () => {
           setCommandPaletteOpen(false);
           openNewMonitorForm();
+        },
+      },
+      {
+        id: 'nav-overview',
+        section: 'Actions & Navigation',
+        label: 'Go to Overview',
+        shortcut: 'G O',
+        icon: LayoutDashboard,
+        onSelect: () => {
+          navigate('/');
+          setCommandPaletteOpen(false);
         },
       },
       {

@@ -21,6 +21,7 @@ const CHANNEL_TYPE_OPTIONS: readonly SelectOption<
 
 export function SettingsPage() {
   const {
+    backendMode,
     monitors,
     channels,
     telemetry,
@@ -46,6 +47,23 @@ export function SettingsPage() {
   const [chPassword, setChPassword] = useState('');
   const [chError, setChError] = useState<string | null>(null);
   const [savingChannel, setSavingChannel] = useState(false);
+
+  const [badgeKey, setBadgeKey] = useState<string | null>(null);
+  const published = monitors.filter((m) => m.publishedOnStatusPage);
+  const badgeMonitor =
+    published.find((m) => m.key === badgeKey) ?? published[0];
+  const badgeMarkdown = badgeMonitor
+    ? `![${badgeMonitor.name.replace(/[[\]\\]/g, '\\$&')}](${window.location.origin}/status/badge/${encodeURIComponent(badgeMonitor.key)}.svg)`
+    : '';
+  const scrapeConfig = [
+    'scrape_configs:',
+    '  - job_name: koru',
+    `    scheme: ${window.location.protocol.replace(':', '')}`,
+    '    authorization:',
+    '      credentials: <KORU_API_TOKEN>',
+    '    static_configs:',
+    `      - targets: ['${window.location.host}']`,
+  ].join('\n');
 
   const fullYaml = useMemo(
     () => toFullKoruYaml(monitors, telemetry.retention),
@@ -423,6 +441,74 @@ export function SettingsPage() {
                 </div>
               ))
             )}
+          </div>
+        </section>
+
+        {/* Prometheus and badges */}
+        <section className="space-y-3">
+          <h2 className="text-[14px] font-medium text-[#EDEDEF]">
+            Integrations
+          </h2>
+          <div className="divide-y divide-white/[0.06] rounded-[6px] border border-white/[0.06] bg-[#0F1012]">
+            <div className="space-y-2.5 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[13px] font-medium">Prometheus</h3>
+                  <p className="text-[12.5px] text-[#8A8F98]">
+                    Scrape /metrics with your KORU_API_TOKEN.
+                  </p>
+                </div>
+                <CopyButton value={scrapeConfig} label="Copy config" />
+              </div>
+              <pre className="overflow-x-auto rounded-[5px] bg-[#08090A] p-3 font-mono-tabular text-[12px] leading-relaxed text-[#8A8F98]">
+                {scrapeConfig}
+              </pre>
+            </div>
+            <div className="space-y-2.5 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[13px] font-medium">Status badge</h3>
+                  <p className="text-[12.5px] text-[#8A8F98]">
+                    Live badge for a README. Works for monitors published on the
+                    status page.
+                  </p>
+                </div>
+                {badgeMarkdown ? (
+                  <CopyButton value={badgeMarkdown} label="Copy Markdown" />
+                ) : null}
+              </div>
+              {badgeMonitor ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <CustomSelect
+                      ariaLabel="Badge monitor"
+                      size="sm"
+                      className="w-[280px]"
+                      value={badgeMonitor.key}
+                      options={published.map((m) => ({
+                        value: m.key,
+                        label: m.name,
+                      }))}
+                      onChange={setBadgeKey}
+                    />
+                    {backendMode === 'live' ? (
+                      <img
+                        src={`/status/badge/${encodeURIComponent(badgeMonitor.key)}.svg`}
+                        alt={`Status badge for ${badgeMonitor.name}`}
+                        height={20}
+                      />
+                    ) : null}
+                  </div>
+                  <pre className="overflow-x-auto rounded-[5px] bg-[#08090A] p-3 font-mono-tabular text-[12px] text-[#8A8F98]">
+                    {badgeMarkdown}
+                  </pre>
+                </>
+              ) : (
+                <p className="text-[12.5px] text-[#8A8F98]">
+                  Publish a monitor on the status page to get its badge.
+                </p>
+              )}
+            </div>
           </div>
         </section>
 

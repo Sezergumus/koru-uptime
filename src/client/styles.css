@@ -25,9 +25,12 @@
     monospace;
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--border-subtle);
+/* Layered so border color utilities can override the default. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-subtle);
+  }
 }
 
 html,
@@ -160,6 +163,303 @@ body {
   }
 }
 
+/* One template shared by the column header and every row keeps columns aligned.
+   Columns drop by pane width, not viewport width, so an open inspector counts. */
+.monitor-pane {
+  container: monitor-pane / inline-size;
+}
+
+.monitor-columns {
+  display: grid;
+  align-items: center;
+  column-gap: 14px;
+  grid-template-columns:
+    16px 8px minmax(0, 1fr) 40px minmax(0, 1.5fr)
+    120px 60px 56px;
+}
+
+/* Latency column plus one gap, so group uptime sits under the 90d header. */
+.monitor-group-uptime {
+  margin-right: 70px;
+}
+
+@container monitor-pane (max-width: 880px) {
+  .monitor-columns {
+    grid-template-columns: 16px 8px minmax(0, 1fr) 40px 120px 60px 56px;
+  }
+
+  .monitor-col-target {
+    display: none;
+  }
+}
+
+@container monitor-pane (max-width: 600px) {
+  .monitor-columns {
+    column-gap: 10px;
+    grid-template-columns: 16px 8px minmax(0, 1fr) 60px 52px;
+  }
+
+  .monitor-group-uptime {
+    margin-right: 62px;
+  }
+
+  .monitor-col-type,
+  .monitor-col-history {
+    display: none;
+  }
+}
+
+/* Sets the light of any surface that reflects health. */
+[data-state="down"] {
+  --glow: 239, 68, 68;
+}
+[data-state="degraded"] {
+  --glow: 245, 158, 11;
+}
+[data-state="up"] {
+  --glow: 16, 185, 129;
+}
+[data-state="idle"] {
+  --glow: 138, 143, 152;
+}
+
+.state-surface {
+  background-image: radial-gradient(
+    ellipse 90% 100% at 0% 0%,
+    rgba(var(--glow), 0.2),
+    transparent 75%
+  );
+}
+
+.overview-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: center;
+  gap: 32px;
+  min-height: 404px;
+  padding: 16px 40px 16px 32px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(
+      circle 420px at calc(100% - 220px) 48%,
+      rgba(var(--glow), 0.34),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 70% 130% at 0% 0%,
+      rgba(var(--glow), 0.13),
+      transparent 70%
+    );
+}
+
+.overview-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.overview-copy h1 {
+  max-width: 15ch;
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.overview-copy p {
+  max-width: 60ch;
+  margin-top: 12px;
+  font-size: 15px;
+  color: #b4b8bf;
+}
+
+.overview-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin-top: 28px;
+}
+
+.overview-figures dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.overview-figures dd {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-figures small {
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.koru-spiral svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.koru-spiral-caption {
+  font-size: 12px;
+  text-align: center;
+  color: #b4b8bf;
+  font-variant-numeric: tabular-nums;
+}
+
+.koru-day {
+  animation: koru-unfurl 420ms var(--ease-out) backwards;
+}
+
+@keyframes koru-unfurl {
+  from {
+    opacity: 0;
+  }
+}
+
+@container monitor-pane (max-width: 880px) {
+  .overview-hero {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    min-height: 280px;
+    padding-inline: 20px 24px;
+  }
+
+  .overview-copy h1 {
+    font-size: 34px;
+  }
+}
+
+/* Without room for two columns, the spiral becomes the backdrop. */
+@container monitor-pane (max-width: 600px) {
+  .overview-hero {
+    display: block;
+    min-height: 0;
+    padding: 24px 20px;
+  }
+
+  .overview-copy h1 {
+    font-size: 30px;
+  }
+
+  .overview-figures {
+    gap: 12px 24px;
+    margin-top: 22px;
+  }
+
+  .overview-figures dd {
+    font-size: 21px;
+  }
+
+  .koru-spiral {
+    position: absolute;
+    top: -72px;
+    right: -140px;
+    width: 300px;
+    opacity: 0.32;
+    pointer-events: none;
+  }
+
+  .koru-spiral-caption {
+    display: none;
+  }
+}
+
+.koru-day {
+  cursor: pointer;
+}
+
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 40px;
+  padding: 28px 32px 48px;
+}
+
+.overview-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.overview-section-title h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.overview-list > li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.overview-project,
+.overview-event {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  text-align: left;
+  border-radius: 4px;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.overview-project {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) minmax(0, 1.2fr) 60px;
+}
+
+.overview-project:hover,
+.overview-event:hover {
+  background-color: var(--bg-hover);
+}
+
+.overview-project:focus-visible,
+.overview-event:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.overview-project-days {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+
+.overview-project-days i {
+  flex: 1;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.overview-project-days i[data-day="up"] {
+  background: rgba(16, 185, 129, 0.5);
+}
+
+.overview-project-days i[data-day="degraded"] {
+  background: var(--state-degraded);
+}
+
+.overview-project-days i[data-day="down"] {
+  background: var(--state-down);
+}
+
+@container monitor-pane (max-width: 880px) {
+  .overview-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 24px 20px 40px;
+  }
+}
+
 .scroll-edge-bottom {
   mask-image: linear-gradient(
     to bottom,
@@ -289,6 +589,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root .koru-day,
   :root .animate-check-flash,
   :root .animate-radar-pulse::after,
   :root .animate-ping,
