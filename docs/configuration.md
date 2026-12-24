@@ -43,10 +43,10 @@ monitors:
 ```
 
 - `version` (must be `1`) and `monitors` are required. `defaults` and `retention` are optional; the values above are the defaults. An empty `monitors` list is valid and archives every YAML monitor on the next run.
-- Every monitor requires `key` (letters, digits, `.`, `_`, `-`; unique) and `name`. `interval_seconds` (1–86400), `timeout_ms` (1–300000), `failure_threshold`, and `recovery_threshold` (1–100) override the defaults per monitor. The timeout must be shorter than the interval.
+- Every monitor requires `key` (letters, digits, `.`, `_`, `-`; unique) and `name`. `interval_seconds` (1-86400), `timeout_ms` (1-300000), `failure_threshold`, and `recovery_threshold` (1-100) override the defaults per monitor. The timeout must be shorter than the interval.
 - Type-specific fields are listed above. HTTP accepts `http`/`https` URLs without credentials or fragments. Redirects are not followed.
 - At most 1,000 monitors and 1 MiB per file.
-- Retention limits: `raw_hours` 1–87600, `hourly_days` and `daily_days` 1–36500.
+- Retention limits: `raw_hours` 1-87600, `hourly_days` and `daily_days` 1-36500.
 
 ## Supported Features and Validation
 

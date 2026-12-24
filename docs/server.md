@@ -45,7 +45,7 @@ Phase 2 and Phase 3 introduce encrypted secret storage, durable notification del
 
 ## Heartbeat Monitors
 
-- Type `HEARTBEAT` accepts `expected_every_seconds` (1–86400) and `grace_seconds` (0–86400, default `60`) in `koru serve` mode (rejected in `koru run`).
+- Type `HEARTBEAT` accepts `expected_every_seconds` (1-86400) and `grace_seconds` (0-86400, default `60`) in `koru serve` mode (rejected in `koru run`).
 - Incoming pulses arrive via `POST /api/heartbeat/:token` (healthy `UP`) or `POST /api/heartbeat/:token/fail` (explicit `DOWN` with `HEARTBEAT_FAILED_SIGNAL`).
 - Tokens are `khb_...` high-entropy bearer secrets stored SHA-256 hashed (`heartbeat_tokens`), redacted from access logs (`/api/heartbeat/[REDACTED]`), and return uniform `404` responses when invalid or inactive.
 - If no pulse arrives within `expected_every_seconds + grace_seconds` from engine start or the previous pulse, the engine records `HEARTBEAT_MISSED` (`DOWN`) through the standard anti-flapping state machine.

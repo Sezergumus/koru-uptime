@@ -4,7 +4,7 @@ Last updated: 2026-12-24.
 
 ## Saved checkpoint
 
-- Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
+- Completed Phase 1 (Steps 0-6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
 - Latest verification is recorded below: 202 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
 - All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
 
@@ -136,12 +136,24 @@ Last updated: 2026-12-24.
   - Added authenticated Prometheus `GET /metrics` (`src/server/metrics.ts`), public SVG badges for published monitors at `/status/badge/:key.svg` (`src/server/badge.ts`), and a Settings Integrations section.
   - Prototyped but not included by owner decision: scheduled maintenance, incident acknowledgment and notes, repeat reminders, and monitor dependencies.
 
+- Landing page redesign (2026-12-24, no new dependencies, owner feedback applied):
+  - Added the real Koru mark below the globe hero (`website/components/koru-demo.tsx`), imported from `src/client/koru-spiral.tsx` and drawn from sample history (`website/sample-history.ts`). Visitors can drag through 90 days or break a sample monitor; the five-step lifecycle (`check-flow.tsx`, formerly `how-it-works.tsx`) lights up with the outage. The owner chose to keep the globe hero, the green header button, the capability strip, and the lifecycle row.
+  - Moved the mark's styles to `src/client/koru.css`, shared by the dashboard and the website.
+  - Added a section on what Koru can watch, with `koru.yml` examples (`coverage.tsx`); merged architecture and benchmarks into one section without changing recorded values; simplified Quick start; rewrote the copy.
+  - Retook all product pictures from the current dashboard (now including Overview, with separate phone-size pictures for narrow screens) and the social banner `og-banner.png`.
+
 ## Verification evidence
+
+Verified locally on Windows after the landing page redesign (2026-12-24):
+
+- `pnpm.cmd lint`: passed (0 errors, 17 warnings). `pnpm.cmd typecheck`, `pnpm.cmd test`, `pnpm.cmd build`, `pnpm.cmd build:site`, and `pnpm.cmd test:dist`: passed.
+- Production site in headless Chrome at 390, 640, 820 (reduced motion), 1024, 1440, and 1920 px: outage demo from first failure to recovery, keyboard day selection, all product pictures, enlargement dialog, anchors, and no horizontal overflow or console errors.
+- GitHub CI and the Pages deployment had not run when this record was written; see GitHub Actions for their results.
 
 Verified locally on Windows after the dashboard redesign (2026-12-24):
 
 - `pnpm.cmd typecheck`: passed. `pnpm.cmd test`: 202 passed. `pnpm.cmd build`: passed. `pnpm.cmd test:dist`: 9 passed.
-- `pnpm.cmd lint`: fails on one existing formatting error in `website/components/quick-start.tsx`, not touched by this work; 15 existing warnings.
+- `pnpm.cmd lint`: failed at that checkpoint on one formatting error in `website/components/quick-start.tsx`, since fixed by the landing page redesign.
 - Compiled `koru serve` with one healthy and one failing local monitor: login, live Overview, and `/metrics` checked in headless Chrome and curl. Overview and Monitors were also checked with sample data at desktop and phone widths.
 - Compiled `koru serve` in headless Chrome: public status, sign-in, outage, recovery, server loss and return, and the first monitor in an empty workspace. With sample data: highlighting, day dragging and keyboard, wall display, reduced motion, phone widths, and the 220-monitor preset (143 fps during the recovery wave on this machine).
 - Not verified: real browser fullscreen, which headless Chrome refuses (its handling was checked with a stub), and screen wake lock.

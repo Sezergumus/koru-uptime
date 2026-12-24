@@ -1288,7 +1288,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         return {
           ok: false,
           error:
-            'Key must be 1–128 ASCII letters, digits, dots, underscores, or hyphens, starting with an alphanumeric character.',
+            'Key must be 1-128 ASCII letters, digits, dots, underscores, or hyphens, starting with an alphanumeric character.',
         };
       }
       if (draft.name.trim().length === 0 || draft.name.trim().length > 200) {

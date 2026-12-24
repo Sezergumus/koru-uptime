@@ -1,63 +1,51 @@
-// Presents the recorded local measurements from docs/performance.md.
-const MEMORY = [
-  ['Headless · initial RSS', '90.0'],
-  ['Headless · active RSS', '92.4'],
-  ['Full SPA · active RSS', '92.9'],
+// Presents the engineering choices and the recorded local measurements from docs/performance.md.
+const CHOICES = [
+  [
+    'Nothing else to run',
+    'No database server, no queue, no agents. One process and one SQLite file you can back up while it runs.',
+  ],
+  [
+    'Numbers you can trust',
+    'Time Koru could not observe is left out of uptime, not counted as good. Percentiles are never averaged.',
+  ],
+  [
+    'Private by default',
+    'Secrets are encrypted with AES-256-GCM. The status page never shows addresses, headers, or raw errors.',
+  ],
+  [
+    'Fits what you have',
+    'Prometheus metrics, status badges for your README, and a command line that works without the dashboard.',
+  ],
 ] as const;
 
 export function Benchmarks() {
   return (
-    <section
-      id="benchmarks"
-      className="border-y border-white/[0.06] bg-[#0B0C0E]"
-    >
-      <div className="site-section">
-        <p className="eyebrow">Benchmarks</p>
-        <h2 className="section-title">Measured on 200 active monitors.</h2>
-        <div className="mt-10 grid gap-8 sm:grid-cols-3">
-          {MEMORY.map(([label, value]) => (
-            <div key={label}>
-              <p className="text-[13px] text-[#8A8F98]">{label}</p>
-              <p className="font-mono-tabular mt-3 text-5xl tracking-[-0.06em]">
-                {value}
-                <span className="ml-2 text-lg tracking-normal text-[#8A8F98]">
-                  MB
-                </span>
-              </p>
-              <div
-                className="relative mt-5 h-1 bg-white/[0.08]"
-                aria-hidden="true"
-              >
-                <div
-                  className="h-full bg-[#A1A6B0]"
-                  style={{ width: `${value}%` }}
-                />
-                <span className="absolute -top-1 right-0 h-3 w-px bg-white/50" />
-              </div>
-              <p className="font-mono-tabular mt-2 text-right text-[11px] text-[#8A8F98]">
-                100 MB target
-              </p>
+    <section id="benchmarks" className="band">
+      <div className="page section">
+        <div className="footprint">
+          <p className="footprint-figure">
+            92.4<small>MB</small>
+          </p>
+          <div>
+            <h2>Memory for 200 active monitors</h2>
+            <p className="lead">
+              Measured on our own machine without the dashboard; with it, 92.9
+              MB. Koru starts in under half a second.
+            </p>
+          </div>
+        </div>
+        <dl className="choices">
+          {CHOICES.map(([title, text]) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
             </div>
           ))}
-        </div>
-        <p className="mt-8 text-[13px] leading-relaxed text-[#8A8F98]">
-          Node 24.9.0 · Windows x64 · Ryzen 5 7500F. 200 loopback HTTP monitors,
-          10 s interval, concurrency 10.
-        </p>
-        <dl className="mt-6 flex flex-wrap gap-x-12 gap-y-4 text-[13px]">
-          <div>
-            <dt className="text-[#8A8F98]">Headless startup</dt>
-            <dd className="font-mono-tabular mt-1 text-lg">462.9 ms</dd>
-          </div>
-          <div>
-            <dt className="text-[#8A8F98]">Full SPA startup</dt>
-            <dd className="font-mono-tabular mt-1 text-lg">427.2 ms</dd>
-          </div>
         </dl>
         <details className="measurement-details mt-8">
-          <summary>Measurement details</summary>
+          <summary>How this was measured</summary>
           <div className="pb-2">
-            <p className="mt-8 text-[13px] leading-relaxed text-[#8A8F98]">
+            <p className="mt-8 text-[14px] leading-relaxed text-[#A4A9B1]">
               Node 24.9.0 · win32 x64 · AMD Ryzen 5 7500F (12 logical CPUs). 200
               loopback HTTP monitors, 10 s interval, 2,000 ms timeout,
               concurrency 10. Four seconds of active probing; SQLite WAL with
@@ -97,7 +85,7 @@ export function Benchmarks() {
             <h3 className="mt-12 text-lg font-semibold">
               better-sqlite3 vs node:sqlite
             </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#8A8F98]">
+            <p className="mt-2 text-[14px] leading-relaxed text-[#A4A9B1]">
               5,000 prepared INSERT statements in one BEGIN IMMEDIATE … COMMIT
               transaction, followed by a filtered SELECT count(*).
             </p>
@@ -138,7 +126,7 @@ export function Benchmarks() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-5 text-[13px] leading-relaxed text-[#8A8F98]">
+            <p className="mt-5 text-[14px] leading-relaxed text-[#A4A9B1]">
               <strong className="font-medium text-[#EDEDEF]">
                 Decision at measurement time:
               </strong>{' '}

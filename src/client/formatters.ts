@@ -93,14 +93,14 @@ export function classifyDailyBucketState(
 
 export function formatUptimePct(pct: number | null): string {
   if (pct === null || !Number.isFinite(pct)) {
-    return '—';
+    return '-';
   }
   return `${pct.toFixed(2)}%`;
 }
 
 export function formatLatencyMs(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) {
-    return '—';
+    return '-';
   }
   if (ms < 10) {
     return `${ms.toFixed(1)}ms`;

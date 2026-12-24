@@ -181,7 +181,7 @@ See [`docs/configuration.md`](docs/configuration.md) and [`docs/server.md`](docs
 
 ## Probe Contracts
 
-- **HTTP (`http://`, `https://`):** Accepts `200–299` by default. Use `--status <code>` for an exact status or `--contains <text>` for a case-sensitive UTF-8 body assertion (capped at 1 MiB under the overall `--timeout`, default `10,000` ms). Redirects are returned directly and never followed.
+- **HTTP (`http://`, `https://`):** Accepts `200-299` by default. Use `--status <code>` for an exact status or `--contains <text>` for a case-sensitive UTF-8 body assertion (capped at 1 MiB under the overall `--timeout`, default `10,000` ms). Redirects are returned directly and never followed.
 - **TCP (`tcp://host:port`):** Requires an explicit port (IPv6 targets use brackets, e.g. `tcp://[::1]:5432`).
 - **DNS (`dns://host`):** Supports `--record A|AAAA`, `--expect <address>`, and `--server <ip[:port]>`.
 - **SSL (`ssl://host[:port]`):** Defaults to port `443`, validates certificate chain and hostname trust, and returns `DEGRADED` within `--warn-days` (default `14`). Use `--ca <file>` to add a private PEM trust anchor without disabling verification.
@@ -222,7 +222,7 @@ All tests run completely offline using loopback HTTP/TCP/UDP DNS/TLS fixtures an
 
 | Area                    | Scope                                                                                                                                                                                                              | Status          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| **Phase 1 (Steps 0–6)** | Probes (`http`, `tcp`, `dns`, `ssl`), `koru check`, SQLite storage & engine lock, scheduler/anti-flapping/write-buffer engine, roll-ups & bounded maintenance, strict `koru.yml` sync, `koru validate`, `koru run` | **Implemented** |
+| **Phase 1 (Steps 0-6)** | Probes (`http`, `tcp`, `dns`, `ssl`), `koru check`, SQLite storage & engine lock, scheduler/anti-flapping/write-buffer engine, roll-ups & bounded maintenance, strict `koru.yml` sync, `koru validate`, `koru run` | **Implemented** |
 | **Phase 2**             | Durable `notification_outbox`, `KORU_SECRET_KEY` (AES-256-GCM) secret storage, webhook/SMTP/console alerts, heartbeats, authenticated `koru serve`, `koru setup`, and `koru status`                                | **Implemented** |
 | **Phase 3**             | Live React + Vite + Tailwind UI (`src/client/`) hydrated by `koru serve` REST + SSE, session auth, and sanitized `/status` public stream (with standalone preview fallback)                                        | **Implemented** |
 | **Phase 4**             | Reproducible 200-monitor benchmark (`92.4 MB` headless / `92.9 MB` full active RSS on Node 24.9.0 Windows) and `node:sqlite` reassessment (`docs/performance.md`), plus `Dockerfile` and `koru.example.yml`        | **Implemented** |

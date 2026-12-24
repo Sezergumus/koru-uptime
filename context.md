@@ -130,8 +130,8 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 - **Typography:** `Inter` / `Geist Sans` at `13px` base for UI; `Geist Mono` with `font-variant-numeric: tabular-nums` for **all** numbers that change (latency, status codes, uptime %, SSL days, p95). Numbers must never jitter.
 - **Spacing:** 4px grid. Rows `38px` high. Generous whitespace between sections, dense inside lists.
 - **Radius:** small and consistent (`6px` panels, `4px` controls, full circle for status dots).
-- **Icons:** thin, monochrome line icons (e.g., Lucide) at `14–16px`. Status is a dot, not an icon.
-- **Motion:** `120–200ms` ease-out transitions for drawers, palettes, and hovers. No bouncing, no decorative animation. Respect `prefers-reduced-motion`.
+- **Icons:** thin, monochrome line icons (e.g., Lucide) at `14-16px`. Status is a dot, not an icon.
+- **Motion:** `120-200ms` ease-out transitions for drawers, palettes, and hovers. No bouncing, no decorative animation. Respect `prefers-reduced-motion`.
 - **Dark mode first.** A light theme may come later, but dark is the reference design.
 
 ### 8.3 Layout & Interaction Patterns
@@ -184,7 +184,7 @@ Then Phase 2 (alerting, heartbeats, headless CLI), Phase 3 (UI), and Phase 4 (ex
 
 The first delivery ends at step 2. Future commands must fail clearly until implemented. Runtime dependencies are introduced only when a delivered feature needs them. The CLI must be tested both from `.ts` sources and from compiled `dist/` output.
 
-Steps 0–6 are implemented: probes, `koru check`, the internal SQLite API and engine ownership, scheduler, anti-flapping state machine, ordered write buffer, roll-ups/retention, the strict `koru.yml` loader, `koru validate`, atomic idempotent YAML sync, and `koru run` with console output. See `PROJECT_STATUS.md`, `docs/storage.md`, `docs/engine.md`, `docs/rollups.md`, and `docs/configuration.md` for verification and delivered contracts. The engine uses a static monitor snapshot; `koru run` re-syncs on every start and live reload is not implemented. Secrets (`${ENV}` references, headers) are rejected until encrypted secret storage ships. Phase 2 starts with notification delivery; the notification outbox must extend the same transition transaction before delivery is enabled.
+Steps 0-6 are implemented: probes, `koru check`, the internal SQLite API and engine ownership, scheduler, anti-flapping state machine, ordered write buffer, roll-ups/retention, the strict `koru.yml` loader, `koru validate`, atomic idempotent YAML sync, and `koru run` with console output. See `PROJECT_STATUS.md`, `docs/storage.md`, `docs/engine.md`, `docs/rollups.md`, and `docs/configuration.md` for verification and delivered contracts. The engine uses a static monitor snapshot; `koru run` re-syncs on every start and live reload is not implemented. Secrets (`${ENV}` references, headers) are rejected until encrypted secret storage ships. Phase 2 starts with notification delivery; the notification outbox must extend the same transition transaction before delivery is enabled.
 
 ---
 

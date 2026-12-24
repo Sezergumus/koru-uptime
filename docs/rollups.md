@@ -42,7 +42,7 @@ The cursor's open tail is provisional. Engine maintenance closes a small amount 
 
 ## Maintenance and transaction boundaries
 
-`storage.runMaintenance({ at, maxRows, retention })` performs one synchronous slice. The engine runs it automatically using one cancellable maintenance timer, default 1,000 ms. Configure `maintenance.intervalMs` (25–60,000), `maintenance.maxRows` (1–1,000, default 256), and `maintenance.retention`; `maintenance: false` disables automatic work. This timer is independent of the scheduler's single wake timer. Empty/inactive engines still maintain retained history until shutdown.
+`storage.runMaintenance({ at, maxRows, retention })` performs one synchronous slice. The engine runs it automatically using one cancellable maintenance timer, default 1,000 ms. Configure `maintenance.intervalMs` (25-60,000), `maintenance.maxRows` (1-1,000, default 256), and `maintenance.retention`; `maintenance: false` disables automatic work. This timer is independent of the scheduler's single wake timer. Empty/inactive engines still maintain retained history until shutdown.
 
 Slices cycle through:
 

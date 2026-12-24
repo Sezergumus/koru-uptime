@@ -1,0 +1,151 @@
+/* Styles the engraved Koru mark. The dashboard and the website share this file. */
+/* Registered as numbers so the status dot can animate between colors. */
+@property --glow {
+  syntax: "<number>#";
+  inherits: true;
+  initial-value: 138, 143, 152;
+}
+
+[data-state="down"] {
+  --glow: 239, 68, 68;
+}
+[data-state="degraded"] {
+  --glow: 245, 158, 11;
+}
+[data-state="up"] {
+  --glow: 16, 185, 129;
+}
+[data-state="maintenance"] {
+  --glow: 129, 132, 255;
+}
+[data-state="idle"] {
+  --glow: 138, 143, 152;
+}
+
+.koru-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  outline: none;
+}
+
+.koru-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+
+.koru-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.koru-stage[role="slider"] {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* Pointing at a monitor on the page leaves only its own lines lit. */
+.koru-base,
+.koru-focus {
+  transition: opacity 220ms var(--ease-out);
+}
+
+.koru-stage[data-highlight] .koru-base {
+  opacity: 0.2;
+}
+
+.koru-focus {
+  opacity: 0;
+}
+
+.koru-stage[data-highlight] .koru-focus {
+  opacity: 1;
+}
+
+/* The status dot of the logo, as a small lamp. */
+.koru-dot {
+  position: absolute;
+  transition: --glow 420ms ease-in-out;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 30%,
+    color-mix(in srgb, rgb(var(--glow)), white 62%),
+    rgb(var(--glow)) 46%,
+    color-mix(in srgb, rgb(var(--glow)), black 48%)
+  );
+  transform: translate(-50%, -50%);
+}
+
+.koru-flare {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(
+    circle at 42% 38%,
+    #fff 30%,
+    rgba(255, 255, 255, 0.82)
+  );
+  border-radius: 50%;
+  box-shadow: 0 0 36px rgba(255, 255, 255, 0.55);
+  opacity: 0;
+}
+
+.koru-dot::before {
+  position: absolute;
+  inset: -190%;
+  content: "";
+  background: radial-gradient(
+    circle,
+    rgba(var(--glow), 0.34),
+    rgba(var(--glow), 0.1) 38%,
+    transparent 68%
+  );
+}
+
+[data-state="down"] .koru-dot::before {
+  animation: koru-lamp 2.6s ease-in-out infinite;
+}
+
+@keyframes koru-lamp {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.koru-tip b,
+.koru-tip span {
+  display: block;
+}
+
+.koru-tip b {
+  font-weight: 500;
+}
+
+.koru-tip span {
+  color: #a4a9b1;
+}
+
+.koru-tip {
+  position: absolute;
+  z-index: 3;
+  padding: 5px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  background: #17181b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  transform: translate(-50%, calc(-100% - 14px));
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koru-dot {
+    transition: none;
+  }
+
+  :root .koru-dot::before {
+    animation: none;
+  }
+}

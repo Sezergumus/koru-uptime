@@ -756,7 +756,7 @@ export function ComparePage() {
                 <span className="col-span-2 text-center text-[11.5px] text-[#62666D]">
                   {uptimeA !== null && uptimeB !== null
                     ? `${(uptimeA - uptimeB).toFixed(2)}%`
-                    : '—'}
+                    : '-'}
                 </span>
                 <span className="col-span-3 text-right text-[#EDEDEF]">
                   {formatUptimePct(uptimeB)}

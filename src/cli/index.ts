@@ -20,13 +20,13 @@ Usage: koru check <target> [options]
        koru purge-history [--data-dir <dir>] --key <monitorKey> --confirm
 
 Targets:
-  https://example.com/health     HTTP status (200–299 by default)
+  https://example.com/health     HTTP status (200-299 by default)
   tcp://127.0.0.1:5432           TCP connection (port required)
   dns://example.com              DNS lookup (A by default)
   ssl://example.com:443          Verified TLS certificate and expiry
 
 Options (check):
-  --timeout <ms>                Overall timeout, 1–300000 (default 10000)
+  --timeout <ms>                Overall timeout, 1-300000 (default 10000)
   --json                        Emit one sanitized JSON result
   --status <code>               HTTP: exact expected status
   --contains <text>             HTTP: UTF-8 assertion, body capped at 1 MiB

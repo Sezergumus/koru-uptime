@@ -1,4 +1,4 @@
-﻿// Displays real standalone-client captures with the mock dataset.
+// Displays real standalone-client captures with the mock dataset.
 import { useEffect, useRef, useState } from 'react';
 
 const VIEWS = [
@@ -6,21 +6,28 @@ const VIEWS = [
     id: 'monitors',
     label: 'Monitors',
     alt: 'Koru monitors list with health states, latency, and uptime history.',
-    description: 'Scan health, latency, and uptime across your services.',
+    description: 'Every monitor in one list. Sort, filter, or press J and K.',
   },
   {
     id: 'inspector',
     label: 'Inspector',
     alt: 'Koru monitor inspector open beside the monitors list.',
-    description: 'Inspect a monitor without losing your place in the list.',
+    description: 'Open a monitor without losing your place in the list.',
+  },
+  {
+    id: 'overview',
+    label: 'Overview',
+    alt: 'Koru overview with the koru mark, open issues, and project health.',
+    description: 'What is wrong now, and what the last 90 days looked like.',
   },
   {
     id: 'public-status',
-    label: 'Public status',
-    alt: 'Koru public status view with published monitor availability.',
-    description: 'Share service availability through the public status view.',
+    label: 'Status page',
+    alt: 'Koru public status page with published monitor availability.',
+    description: 'A public page that never shows addresses or error details.',
   },
 ] as const;
+
 export function ProductShowcase() {
   const [active, setActive] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
@@ -38,26 +45,27 @@ export function ProductShowcase() {
       dialog.querySelector<HTMLElement>('.screenshot-scroll');
     if (scrollRegion) {
       // Start at the actual inspector rather than the sidebar on narrow screens.
-      scrollRegion.scrollLeft = active === 1 ? scrollRegion.scrollWidth : 0;
+      scrollRegion.scrollLeft =
+        view.id === 'inspector' ? scrollRegion.scrollWidth : 0;
       scrollRegion.scrollTop = 0;
     }
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
     };
-  }, [enlarged, active]);
+  }, [enlarged, view.id]);
 
   return (
-    <section id="product" className="site-section">
-      <p className="eyebrow">Product</p>
-      <h2 className="section-title">Your services, at a glance.</h2>
-      <p className="mt-3 text-[15px] text-[#8A8F98]">
-        Monitors, diagnostics, and public status in one workspace.
+    <section id="product" className="page section">
+      <h2>One place to look</h2>
+      <p className="lead">
+        The dashboard says what is wrong in one sentence. Everything else is a
+        keystroke away.
       </p>
       <div
         role="tablist"
         aria-label="Product screenshots"
-        className="segment-control mt-8"
+        className="segment-control"
       >
         {VIEWS.map((item, index) => (
           <button
@@ -96,31 +104,38 @@ export function ProductShowcase() {
         id="product-panel"
         role="tabpanel"
         aria-labelledby={`product-tab-${view.id}`}
-        className="mt-4"
+        className="showcase-panel"
       >
         <button
           type="button"
           aria-label={`Enlarge ${view.label} screenshot`}
           aria-haspopup="dialog"
           onClick={() => setEnlarged(true)}
-          className="block w-full cursor-zoom-in overflow-hidden rounded-md border border-white/[0.12] bg-[#0F1012]"
+          className="showcase-shot"
         >
-          <img
-            src={`./product-${view.id}.webp`}
-            alt={view.alt}
-            width={1440}
-            height={900}
-            loading="lazy"
-            className="block h-auto w-full"
-          />
+          <picture>
+            <source
+              media="(max-width: 599px)"
+              srcSet={`./product-${view.id}-phone.webp`}
+              width={390}
+              height={700}
+            />
+            <img
+              src={`./product-${view.id}.webp`}
+              alt={view.alt}
+              width={1440}
+              height={900}
+              loading="lazy"
+              className="block h-auto w-full"
+            />
+          </picture>
         </button>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#8A8F98]">
+        <div className="showcase-caption">
           <p>{view.description}</p>
-          <p className="flex items-center gap-3">
-            <span className="rounded border border-white/[0.12] px-2 py-0.5 text-[10px]">
-              Example data
-            </span>
-            <span>Click to enlarge</span>
+          <p>
+            Example data.{' '}
+            <span className="wide-only">Select the picture to enlarge it.</span>
+            <span className="phone-only">Select it for the desktop view.</span>
           </p>
         </div>
       </div>
@@ -136,14 +151,14 @@ export function ProductShowcase() {
             <h3 id="screenshot-title" className="text-sm font-medium">
               {view.label}
             </h3>
-            <p id="screenshot-help" className="mt-1 text-[11px] text-[#8A8F98]">
-              Example data · Scroll to inspect
+            <p id="screenshot-help" className="mt-1 text-[13px] text-[#8A8F98]">
+              Example data. Scroll to look around.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setEnlarged(false)}
-            className="shrink-0 rounded border border-white/[0.16] px-3 py-2 text-[12px]"
+            className="button"
           >
             Close
           </button>

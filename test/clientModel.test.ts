@@ -45,7 +45,7 @@ test('time-weighted uptime excludes unobserved, unknown, paused, and maintenance
   assert.equal(computeTimeWeightedUptimePct([emptyBucket]), null);
   assert.equal(
     formatUptimePct(computeTimeWeightedUptimePct([emptyBucket])),
-    '—',
+    '-',
   );
   assert.equal(computeCoverageGapSeconds([emptyBucket]), 86400);
 
