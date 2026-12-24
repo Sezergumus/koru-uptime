@@ -1,7 +1,14 @@
 // Renders the Overview home page: current state, issues, project health, and recent activity.
-import { ChevronRight, X } from 'lucide-react';
+import { ArrowUpRight, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import {
+  collectDays,
+  DAY_SECONDS,
+  dayStateOf,
+  describeDay,
+  startOfUtcDay,
+} from './daily-health.ts';
 import {
   computeTimeWeightedUptimePct,
   formatDurationSeconds,
@@ -10,7 +17,7 @@ import {
   formatUtcDateShort,
   formatUtcTimestamp,
 } from './formatters.ts';
-import { collectDays, dayStateOf, startOfUtcDay } from './koru-spiral.tsx';
+import { MiniLatency } from './mini-latency.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
 import { OverviewHero } from './overview-hero.tsx';
 import { StatusDot } from './status-dot.tsx';
@@ -62,7 +69,9 @@ export function OverviewPage() {
       state: worstState(items),
       uptime: computeTimeWeightedUptimePct(
         items.flatMap((m) =>
-          m.dailyRollups.filter((b) => b.bucketStart > today - 30 * 86_400),
+          m.dailyRollups.filter(
+            (b) => b.bucketStart > today - 30 * DAY_SECONDS,
+          ),
         ),
       ),
       days: collectDays(items, today, 30),
@@ -106,7 +115,7 @@ export function OverviewPage() {
         ];
       })
       .sort((a, b) => b.at - a.at)
-      .slice(0, 6);
+      .slice(0, 5);
   }, [incidents, monitors]);
 
   const dayDetails = useMemo(
@@ -178,184 +187,41 @@ export function OverviewPage() {
             .getElementById('needs-attention')
             ?.scrollIntoView({ block: 'start' })
         }
-      />
-
-      <div className="overview-columns">
-        <div className="space-y-8">
-          {issues.length > 0 ? (
-            <section id="needs-attention" aria-label="Needs attention">
-              <div className="overview-section-title">
-                <h2>Needs attention</h2>
-              </div>
-              <div className="space-y-2.5">
-                {issues.map((monitor) => (
-                  <article
-                    key={monitor.key}
-                    data-state={monitor.health.toLowerCase()}
-                    className="state-surface rounded-[8px] border border-white/[0.1] p-4"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => inspect(monitor.key)}
-                      className="flex w-full items-center gap-2.5 rounded-[4px] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
-                    >
-                      <StatusDot
-                        state={monitor.health}
-                        pulse={monitor.health === 'DOWN'}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
-                        {monitor.name}
-                      </span>
-                      {monitor.lastTransitionAt !== null ? (
-                        <span
-                          title={`Since ${formatUtcTimestamp(monitor.lastTransitionAt)}`}
-                          className="shrink-0 text-[12px] text-[#B4B8BF] tabular-nums"
-                        >
-                          {formatDurationSeconds(
-                            nowEpoch - monitor.lastTransitionAt,
-                          )}
-                        </span>
-                      ) : null}
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#8A8F98]" />
-                    </button>
-                    <p className="mt-1 text-[13px] text-[#B4B8BF]">
-                      {monitor.lastDiagnostic ??
-                        monitor.lastErrorCode ??
-                        monitor.health}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          <section aria-label="Projects">
+      >
+        {selectedDay !== null ? (
+          <section
+            aria-label="Selected day"
+            aria-live="polite"
+            className="overview-day"
+          >
             <div className="overview-section-title">
-              <h2>Projects</h2>
-              <span>Last 30 days</span>
-            </div>
-            <ul className="overview-list">
-              {projects.map((project) => (
-                <li key={project.name}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProjectFilter(project.name);
-                      navigate('/monitors');
-                    }}
-                    className="overview-project"
-                  >
-                    <StatusDot state={project.state} />
-                    <span className="min-w-0 truncate font-medium">
-                      {project.name}
-                    </span>
-                    <span className="overview-project-days" aria-hidden="true">
-                      {project.days.map((day) => (
-                        <i
-                          key={day.bucketStart}
-                          data-day={
-                            day.down > 0
-                              ? 'down'
-                              : day.degraded > 0
-                                ? 'degraded'
-                                : day.observed > 0
-                                  ? 'up'
-                                  : 'none'
-                          }
-                        />
-                      ))}
-                    </span>
-                    <span className="text-right text-[#8A8F98] tabular-nums">
-                      {formatUptimePct(project.uptime)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        <div className="space-y-8">
-          {selectedDay !== null ? (
-            <section aria-label="Selected day" aria-live="polite">
-              <div className="overview-section-title">
-                <h2>{formatUtcDateShort(selectedDay)}</h2>
-                <button
-                  type="button"
-                  aria-label="Close day"
-                  onClick={() => setSelectedDay(null)}
-                  className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              {dayDetails.length === 0 ? (
-                <p className="text-[13px] text-[#8A8F98]">
-                  No outage or degradation recorded.
-                </p>
-              ) : (
-                <ul className="overview-list">
-                  {dayDetails.map(({ monitor, state, seconds }) => (
-                    <li key={monitor.key}>
-                      <button
-                        type="button"
-                        onClick={() => inspect(monitor.key)}
-                        className="overview-event"
-                      >
-                        <StatusDot state={state} />
-                        <span className="min-w-0 truncate">{monitor.name}</span>
-                        <span className="ml-auto shrink-0 text-[12px] text-[#8A8F98] tabular-nums">
-                          {formatDurationSeconds(seconds)} {state.toLowerCase()}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ) : null}
-
-          <section aria-label="Recent activity">
-            <div className="overview-section-title">
-              <h2>Recent activity</h2>
+              <h2>{formatUtcDateShort(selectedDay)}</h2>
               <button
                 type="button"
-                onClick={() => navigate('/incidents')}
-                className="pressable rounded-[4px] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                aria-label="Close day"
+                onClick={() => setSelectedDay(null)}
+                className="pressable inline-flex h-7 w-7 items-center justify-center rounded-[5px] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
               >
-                All incidents
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            {activity.length === 0 ? (
+            {dayDetails.length === 0 ? (
               <p className="text-[13px] text-[#8A8F98]">
-                No incidents recorded.
+                No outage or degradation recorded.
               </p>
             ) : (
               <ul className="overview-list">
-                {activity.map((event) => (
-                  <li key={event.id}>
+                {dayDetails.map(({ monitor, state, seconds }) => (
+                  <li key={monitor.key}>
                     <button
                       type="button"
-                      onClick={() => inspect(event.monitorKey)}
+                      onClick={() => inspect(monitor.key)}
                       className="overview-event"
                     >
-                      <StatusDot state={event.state} />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">
-                          {event.name}
-                        </span>
-                        <span className="block text-[12px] text-[#8A8F98]">
-                          {event.text}
-                          {event.state === 'DOWN' && event.sent > 0
-                            ? `, ${event.sent} ${event.sent === 1 ? 'notification' : 'notifications'} sent`
-                            : ''}
-                        </span>
-                      </span>
-                      <span
-                        title={formatUtcTimestamp(event.at)}
-                        className="ml-auto shrink-0 text-[12px] text-[#8A8F98] tabular-nums"
-                      >
-                        {formatRelativeTime(event.at, nowEpoch)}
+                      <StatusDot state={state} />
+                      <span className="min-w-0 truncate">{monitor.name}</span>
+                      <span className="ml-auto shrink-0 text-[12px] text-[#8A8F98] tabular-nums">
+                        {formatDurationSeconds(seconds)} {state.toLowerCase()}
                       </span>
                     </button>
                   </li>
@@ -363,6 +229,167 @@ export function OverviewPage() {
               </ul>
             )}
           </section>
+        ) : null}
+      </OverviewHero>
+
+      <div className="overview-body">
+        {issues.length > 0 ? (
+          <section id="needs-attention" aria-label="Needs attention">
+            <div className="overview-section-title">
+              <h2>Needs attention</h2>
+            </div>
+            <div className="overview-issues">
+              {issues.map((monitor) => (
+                <button
+                  key={monitor.key}
+                  type="button"
+                  data-state={monitor.health.toLowerCase()}
+                  onClick={() => inspect(monitor.key)}
+                  className="overview-issue"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <StatusDot
+                      state={monitor.health}
+                      pulse={monitor.health === 'DOWN'}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                      {monitor.name}
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[#B4B8BF]" />
+                  </span>
+                  {monitor.lastTransitionAt !== null ? (
+                    <span
+                      title={`Since ${formatUtcTimestamp(monitor.lastTransitionAt)}`}
+                      className="overview-issue-time"
+                    >
+                      {formatDurationSeconds(
+                        nowEpoch - monitor.lastTransitionAt,
+                      )}
+                    </span>
+                  ) : null}
+                  <span className="block text-[13px] text-[#B4B8BF]">
+                    {monitor.lastDiagnostic ??
+                      monitor.lastErrorCode ??
+                      monitor.health}
+                  </span>
+                  <MiniLatency
+                    buckets={monitor.hourlyRollups}
+                    state={monitor.health}
+                    className="overview-issue-chart"
+                  />
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        <div className="overview-columns">
+          <div className="space-y-8">
+            <section aria-label="Projects">
+              <div className="overview-section-title">
+                <h2>Projects</h2>
+                <span>Last 30 days</span>
+              </div>
+              <ul className="overview-list">
+                {projects.map((project) => (
+                  <li key={project.name}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProjectFilter(project.name);
+                        navigate('/monitors');
+                      }}
+                      className="overview-project"
+                    >
+                      <StatusDot state={project.state} />
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">
+                          {project.name}
+                        </span>
+                        <span className="block text-[12px] text-[#8A8F98]">
+                          {project.count}{' '}
+                          {project.count === 1 ? 'monitor' : 'monitors'}
+                        </span>
+                      </span>
+                      <span
+                        className="overview-project-days"
+                        aria-hidden="true"
+                      >
+                        {project.days.map((day) => (
+                          <i
+                            key={day.bucketStart}
+                            title={`${formatUtcDateShort(day.bucketStart)}: ${describeDay(day)}`}
+                            data-day={
+                              day.down > 0
+                                ? 'down'
+                                : day.degraded > 0
+                                  ? 'degraded'
+                                  : day.observed > 0
+                                    ? 'up'
+                                    : 'none'
+                            }
+                          />
+                        ))}
+                      </span>
+                      <span className="text-right text-[15px] font-medium tabular-nums">
+                        {formatUptimePct(project.uptime)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <div className="space-y-8">
+            <section aria-label="Recent activity">
+              <div className="overview-section-title">
+                <h2>Recent activity</h2>
+                <button
+                  type="button"
+                  onClick={() => navigate('/incidents')}
+                  className="pressable rounded-[4px] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                >
+                  All incidents
+                </button>
+              </div>
+              {activity.length === 0 ? (
+                <p className="text-[13px] text-[#8A8F98]">
+                  No incidents recorded.
+                </p>
+              ) : (
+                <ul className="overview-list">
+                  {activity.map((event) => (
+                    <li key={event.id}>
+                      <button
+                        type="button"
+                        onClick={() => inspect(event.monitorKey)}
+                        className="overview-event"
+                      >
+                        <StatusDot state={event.state} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            {event.name}
+                          </span>
+                          <span className="block text-[12px] text-[#8A8F98]">
+                            {event.text}
+                            {event.state === 'DOWN' && event.sent > 0
+                              ? `, ${event.sent} ${event.sent === 1 ? 'notification' : 'notifications'} sent`
+                              : ''}
+                          </span>
+                        </span>
+                        <span
+                          title={formatUtcTimestamp(event.at)}
+                          className="ml-auto shrink-0 text-[12px] text-[#8A8F98] tabular-nums"
+                        >
+                          {formatRelativeTime(event.at, nowEpoch)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         </div>
       </div>
     </div>

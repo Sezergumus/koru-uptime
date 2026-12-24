@@ -112,7 +112,7 @@ If a design choice wouldn't feel at home inside Linear, it doesn't belong in Kor
 ### 8.1 Design Philosophy
 
 - **Built for developers, not for executives.** No vanity dashboards, giant gauges, neon glows, or "NOC wall" aesthetics. Engineers want signal, speed, and density.
-- **One expressive screen.** Overview (`/`) may use a large headline, health-tinted light, and the 90-day spiral. Its color still comes only from health state, and every figure must lead to an action or a detail. All other screens stay calm and dense.
+- **One expressive screen.** Overview (`/`) opens with the Koru mark drawn at full size from fine silver lines: 90 days of every monitor curl inward to the live status dot. Healthy history stays silver; color comes only from issues and from the dot's light. Motion must mean something: the mark unfurls once, and a light runs into the dot only when a check completes. All other screens stay calm and dense.
 - **Calm by default, loud only when it matters.** The UI is quiet grayscale until something is wrong, then color carries the message instantly.
 - **Speed is a design feature.** Every interaction feels instant: optimistic updates, no full-page spinners, no layout shift when live data arrives.
 - **Keyboard-first, mouse-friendly.** Everything is reachable with the keyboard; the mouse is optional, never required.

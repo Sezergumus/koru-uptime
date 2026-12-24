@@ -262,15 +262,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       if (!active) return;
       if (session.mode === 'preview') {
         setBackendMode('preview');
-        setToasts([
-          {
-            id: 1,
-            kind: 'error',
-            message:
-              'Billing & Ledger · Webhook Ingest (/webhooks/health) is not responding (HTTP 503).',
-            monitorKey: 'billing-webhook-worker',
-          },
-        ]);
         return;
       }
       setBackendMode('live');

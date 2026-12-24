@@ -127,7 +127,7 @@ Last updated: 2026-12-24.
 - Replaced static test TLS `.pem` fixtures with runtime-generated ephemeral self-signed certificates in `test/helpers.ts`, replaced hex-looking mock heartbeat previews with `hb_example_*` helpers, and replaced hardcoded test token/password literals with runtime-generated ephemeral values (2026-12-16).
 
 - Dashboard redesign, approved by the owner (2026-12-24):
-  - Added the Overview home page at `/` (`overview-page.tsx`, `overview-hero.tsx`, `koru-spiral.tsx`): current status, 90-day spiral with per-day details, issues, project health, and recent activity. Unknown routes now open Overview; `G O`, the sidebar, and the command palette link to it.
+  - Added the Overview home page at `/` (`overview-page.tsx`, `overview-hero.tsx`, `koru-spiral.tsx`, `mini-latency.tsx`, `daily-health.ts`): current status, the Koru mark engraved from 90 days of monitor history with the live status dot at its center and per-day details, issues, project health, and recent activity. Unknown routes now open Overview; `G O`, the sidebar, and the command palette link to it.
   - Refined the Monitors list: one-row header, Display menu (`display-menu.tsx`), sortable aligned columns, inline diagnostics, and narrow-screen layouts with overlay navigation and inspector.
   - Added authenticated Prometheus `GET /metrics` (`src/server/metrics.ts`), public SVG badges for published monitors at `/status/badge/:key.svg` (`src/server/badge.ts`), and a Settings Integrations section.
   - Prototyped but not included by owner decision: scheduled maintenance, incident acknowledgment and notes, repeat reminders, and monitor dependencies.
