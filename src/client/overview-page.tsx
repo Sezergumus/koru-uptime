@@ -3,6 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { startOfUtcDay } from './daily-health.ts';
 import { useMonitorStore } from './monitor-store.tsx';
+import { NotificationReminder } from './notification-reminder.tsx';
 import { OverviewActivity } from './overview-activity.tsx';
 import { OverviewHero } from './overview-hero.tsx';
 import { OverviewIssues } from './overview-issues.tsx';
@@ -11,13 +12,12 @@ import { WallDisplay } from './wall-display.tsx';
 
 export function OverviewPage() {
   const {
-    datasetPreset,
     monitors,
     incidents,
     nowEpoch,
     runCheckNow,
+    openEditMonitorForm,
     connectionLost,
-    openNewMonitorForm,
     setSelectedMonitorKey,
     setSelectedProjectFilter,
   } = useMonitorStore();
@@ -86,15 +86,6 @@ export function OverviewPage() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [isWall, navigate]);
 
-  if (datasetPreset === 'loading') {
-    return (
-      <div className="flex-1 space-y-4 p-8" aria-busy="true">
-        <div className="h-[300px] animate-pulse rounded-[8px] bg-white/[0.04]" />
-        <div className="h-[160px] animate-pulse rounded-[8px] bg-white/[0.03]" />
-      </div>
-    );
-  }
-
   const hero = (
     <OverviewHero
       monitors={monitors}
@@ -105,8 +96,8 @@ export function OverviewPage() {
       connectionLost={connectionLost}
       isWall={isWall}
       onOpenWall={openWall}
-      onAddMonitor={() => openNewMonitorForm()}
       onInspect={inspect}
+      onEdit={openEditMonitorForm}
       onRunCheck={runCheckNow}
       onShowIssues={() =>
         document
@@ -126,6 +117,7 @@ export function OverviewPage() {
 
       {monitors.length === 0 ? null : (
         <div className="overview-body">
+          <NotificationReminder />
           <OverviewIssues
             monitors={monitors}
             incidents={incidents}

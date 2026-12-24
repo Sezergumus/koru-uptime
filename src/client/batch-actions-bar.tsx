@@ -20,8 +20,8 @@ export function BatchActionsBar(props: {
   const selectedArray = Array.from(selectedMonitorKeys);
 
   return (
-    <div className="surface-float-up surface-elevated-glass absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[8px] border border-white/[0.12] px-4 py-2.5">
-      <div className="flex items-center gap-2 border-r border-white/[0.08] pr-3 text-[13px]">
+    <div className="surface-float-up surface-elevated-glass absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[8px] border border-white/[0.12] px-4 py-2.5 max-sm:w-[calc(100%-2rem)] max-sm:flex-wrap max-sm:justify-between">
+      <div className="flex items-center gap-2 border-r border-white/[0.08] pr-3 text-[13px] max-sm:border-r-0 max-sm:pr-0">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.1] font-mono-tabular text-[11px] font-semibold text-[#EDEDEF]">
           {count}
         </span>
@@ -30,7 +30,7 @@ export function BatchActionsBar(props: {
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:flex-wrap">
         <button
           type="button"
           onClick={() => runBatchChecks(selectedArray)}

@@ -276,6 +276,8 @@ function engrave(
       );
       color = mix(color, LIGHT[state], glow * 0.85 * fade);
       if (issue) color = mix(GROUND, issue, 0.88 + 0.12 * key);
+      // Fading through transparency lets the light behind the stem through.
+      ctx.globalAlpha = issue ? 1 : fade;
       ctx.strokeStyle = css(color);
       ctx.lineWidth = (issue ? 2.6 : (only ? 1.1 : 0.75) + key * 0.45) * px;
       ctx.beginPath();
@@ -286,6 +288,7 @@ function engrave(
       ctx.stroke();
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 type Run = { readonly line: number; readonly startedAt: number };
@@ -483,8 +486,10 @@ export function KoruSpiral(props: {
   readonly highlight?: ReadonlySet<string> | null;
   // Without a handler the mark is a still picture, as on the sign-in page.
   readonly onSelectDay?: (day: number | null) => void;
+  // Shows the finished mark at once instead of drawing it.
+  readonly opensStill?: boolean;
 }) {
-  const { rows, state, today, onSelectDay } = props;
+  const { rows, state, today, onSelectDay, opensStill = false } = props;
   const highlight = props.highlight ?? null;
   const rootRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<HTMLCanvasElement>(null);
@@ -603,7 +608,7 @@ export function KoruSpiral(props: {
     if (
       prefersStill() ||
       document.hidden ||
-      (isFirst ? isPast : previous === state || isTimeTravel)
+      (isFirst ? isPast || opensStill : previous === state || isTimeTravel)
     ) {
       settle();
       return;
@@ -681,7 +686,7 @@ export function KoruSpiral(props: {
       cancelAnimationFrame(frame);
       overlayState.current.wave = null;
     };
-  }, [lines, paint, state, size, isPast]);
+  }, [lines, opensStill, paint, state, size, isPast]);
 
   useEffect(() => {
     overlayState.current.focusDay = hoverDay;
@@ -782,6 +787,19 @@ export function KoruSpiral(props: {
 
   const layers = (
     <>
+      {/* The dot is the only lamp in the room, so it also lights what is behind the koru. */}
+      {size.width > 0 ? (
+        <span
+          className="koru-light"
+          style={
+            {
+              '--x': `${left + dot.cx * scale}px`,
+              '--y': `${top + dot.cy * scale}px`,
+              '--reach': `${scale * 40}px`,
+            } as React.CSSProperties
+          }
+        />
+      ) : null}
       {size.width > 0 ? (
         <span
           ref={dotRef}

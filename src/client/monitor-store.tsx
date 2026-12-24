@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   ApiError,
+  attachChannelApi,
   createChannelApi,
   createMonitorApi,
   deleteChannelApi,
@@ -24,7 +25,6 @@ import {
   updateMonitorApi,
 } from './api.ts';
 import {
-  createStressMonitors,
   INITIAL_CHANNELS,
   INITIAL_ENGINE_TELEMETRY,
   INITIAL_INCIDENTS,
@@ -37,7 +37,6 @@ import type {
   ClientIncident,
   ClientMonitor,
   ClientMonitorConfig,
-  DatasetPreset,
   EngineTelemetry,
   NotificationChannel,
   OutboxEntry,
@@ -111,8 +110,6 @@ type MonitorStoreValue = {
   readonly outbox: readonly OutboxEntry[];
   readonly telemetry: EngineTelemetry;
   readonly nowEpoch: number;
-  readonly datasetPreset: DatasetPreset;
-  readonly liveStreamEnabled: boolean;
   readonly connectionLost: boolean;
   readonly demoMode: boolean;
   readonly densityMode: DensityMode;
@@ -140,11 +137,6 @@ type MonitorStoreValue = {
   readonly openNewMonitorForm: (defaultProject?: string | unknown) => void;
   readonly openEditMonitorForm: (key: string) => void;
   readonly closeMonitorForm: () => void;
-  readonly setDatasetPreset: (preset: DatasetPreset) => void;
-  readonly simulateRecovery: () => void;
-  readonly simulateOutage: () => void;
-  readonly setLiveStreamEnabled: (enabled: boolean) => void;
-  readonly setDemoMode: (enabled: boolean) => void;
   readonly pushToast: (
     kind: ToastItem['kind'],
     message: string,
@@ -157,7 +149,6 @@ type MonitorStoreValue = {
   readonly togglePauseMonitor: (key: string) => void;
   readonly toggleMaintenanceMonitor: (key: string) => void;
   readonly togglePublishMonitor: (key: string) => void;
-  readonly simulateOutageTransition: (key: string) => void;
   readonly saveMonitor: (
     draft: MonitorFormDraft,
     existingKey?: string,
@@ -166,6 +157,7 @@ type MonitorStoreValue = {
     | Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly archiveMonitor: (key: string) => void;
   readonly triggerTestNotification: (channelKey: string) => void;
+  readonly attachChannel: (key: string) => Promise<void>;
   readonly createChannel: (
     draft: ChannelFormDraft,
   ) => Promise<{ readonly ok: boolean; readonly error?: string }>;
@@ -194,9 +186,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     INITIAL_ENGINE_TELEMETRY,
   );
   const [nowEpoch, setNowEpoch] = useState<number>(MOCK_NOW_EPOCH);
-  const [datasetPreset, setDatasetPresetState] =
-    useState<DatasetPreset>('default');
-  const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
   const [connectionLost, setConnectionLost] = useState(false);
   const [streamAttempt, setStreamAttempt] = useState(0);
   const [demoMode, setDemoMode] = useState<boolean>(false);
@@ -526,11 +515,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (
-      backendMode !== 'preview' ||
-      !liveStreamEnabled ||
-      monitors.length === 0
-    ) {
+    if (backendMode !== 'preview' || monitors.length === 0) {
       return;
     }
     const timer = setInterval(() => {
@@ -560,74 +545,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     }, 4500);
 
     return () => clearInterval(timer);
-  }, [backendMode, flashMonitorRow, liveStreamEnabled, monitors]);
-
-  // Preview data never changes health by itself, so this makes both transitions visible.
-  const simulateRecovery = useCallback(() => {
-    if (backendMode !== 'preview') return;
-    setMonitors((prev) =>
-      prev.map((m) =>
-        m.mode === 'ACTIVE' && (m.health === 'DOWN' || m.health === 'DEGRADED')
-          ? {
-              ...m,
-              health: 'UP',
-              lastErrorCode: null,
-              lastDiagnostic: null,
-              lastTransitionAt: nowEpoch,
-              failureStreak: 0,
-            }
-          : m,
-      ),
-    );
-    setIncidents((prev) =>
-      prev.map((incident) =>
-        incident.resolvedAt === null
-          ? {
-              ...incident,
-              resolvedAt: nowEpoch,
-              resolutionReason: 'recovered',
-            }
-          : incident,
-      ),
-    );
-  }, [backendMode, nowEpoch]);
-
-  const simulateOutage = useCallback(() => {
-    if (backendMode !== 'preview') return;
-    setMonitors(INITIAL_MONITORS);
-    setIncidents(INITIAL_INCIDENTS);
-  }, [backendMode]);
-
-  const setDatasetPreset = useCallback(
-    (preset: DatasetPreset) => {
-      if (backendMode === 'live') {
-        notify('info', 'Dataset presets are available only in preview mode.');
-        return;
-      }
-      setDatasetPresetState(preset);
-      if (preset === 'default') {
-        setMonitors(INITIAL_MONITORS);
-        setSelectedMonitorKey(null);
-        notify('info', 'Loaded default dataset (18 infrastructure monitors).');
-      } else if (preset === 'scale-220') {
-        const large = createStressMonitors(220);
-        setMonitors(large);
-        setSelectedMonitorKey(null);
-        notify(
-          'info',
-          'Loaded 220-monitor scale dataset with 90-day coverage history.',
-        );
-      } else if (preset === 'empty') {
-        setMonitors([]);
-        setSelectedMonitorKey(null);
-        notify('info', 'Switched to first-run empty workspace preview.');
-      } else if (preset === 'loading') {
-        setSelectedMonitorKey(null);
-        notify('info', 'Previewing skeleton loading layout.');
-      }
-    },
-    [backendMode, notify],
-  );
+  }, [backendMode, flashMonitorRow, monitors]);
 
   const toggleSelectMonitorKey = useCallback((key: string) => {
     setSelectedMonitorKeys((prev) => {
@@ -759,14 +677,9 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     [backendMode, flashMonitorRow, monitors, notify, nowEpoch],
   );
 
-  // Subtle periodic SSE simulation that updates a monitor in place without reordering rows.
+  // Without a server, the sample monitors receive a new result now and then.
   useEffect(() => {
-    if (
-      backendMode !== 'preview' ||
-      !liveStreamEnabled ||
-      datasetPreset === 'empty' ||
-      datasetPreset === 'loading'
-    ) {
+    if (backendMode !== 'preview') {
       return;
     }
     const timer = window.setInterval(() => {
@@ -820,7 +733,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       });
     }, 2800);
     return () => window.clearInterval(timer);
-  }, [backendMode, datasetPreset, flashMonitorRow, liveStreamEnabled]);
+  }, [backendMode, flashMonitorRow]);
 
   const guardMutation = useCallback(
     (target: ClientMonitor | undefined, actionName: string): boolean => {
@@ -1084,157 +997,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     [backendMode, guardMutation, monitors, notify],
   );
 
-  const simulateOutageTransition = useCallback(
-    (key: string) => {
-      const target = monitors.find((m) => m.key === key);
-      if (!target) {
-        return;
-      }
-      const nextTime = nowEpoch + 5;
-      setNowEpoch(nextTime);
-      const isRecovering = target.health === 'DOWN';
-
-      setMonitors((prev) =>
-        prev.map((m) => {
-          if (m.key !== key) {
-            return m;
-          }
-          if (isRecovering) {
-            const sample: ClientCheckSample = {
-              id: Date.now(),
-              checkedAt: nextTime,
-              latencyMs: 21,
-              status: 'UP',
-              ...(m.statusCode !== undefined ? { statusCode: 200 } : {}),
-            };
-            return {
-              ...m,
-              mode: 'ACTIVE',
-              health: 'UP',
-              failureStreak: 0,
-              recoveryStreak: m.recoveryThreshold,
-              firstFailureAt: null,
-              lastCheckedAt: nextTime,
-              lastTransitionAt: nextTime,
-              latestLatencyMs: 21,
-              lastErrorCode: null,
-              lastDiagnostic: null,
-              ...(m.statusCode !== undefined ? { statusCode: 200 } : {}),
-              recentChecks: [sample, ...m.recentChecks.slice(0, 19)],
-            };
-          }
-          const sample: ClientCheckSample = {
-            id: Date.now(),
-            checkedAt: nextTime,
-            latencyMs: 940,
-            status: 'DOWN',
-            errorCode: 'CONNECTION_REFUSED',
-            diagnostic:
-              'Simulated confirmed outage: 3 consecutive failures reached threshold',
-          };
-          return {
-            ...m,
-            mode: 'ACTIVE',
-            health: 'DOWN',
-            failureStreak: m.failureThreshold,
-            recoveryStreak: 0,
-            firstFailureAt: nextTime - m.intervalSeconds * 2,
-            lastCheckedAt: nextTime,
-            lastTransitionAt: nextTime,
-            latestLatencyMs: 940,
-            lastErrorCode: 'CONNECTION_REFUSED',
-            lastDiagnostic:
-              'Simulated confirmed outage: 3 consecutive failures reached threshold',
-            recentChecks: [sample, ...m.recentChecks.slice(0, 19)],
-          };
-        }),
-      );
-
-      if (isRecovering) {
-        setIncidents((prev) =>
-          prev.map((inc) =>
-            inc.monitorKey === key && inc.resolvedAt === null
-              ? {
-                  ...inc,
-                  resolvedAt: nextTime,
-                  resolutionReason: 'recovered',
-                  events: [
-                    ...inc.events,
-                    {
-                      id: `ev-rec-${Date.now()}`,
-                      timestamp: nextTime,
-                      kind: 'RESOLVED',
-                      title: 'Incident resolved (recovered)',
-                      detail: `Recovery threshold (${target.recoveryThreshold}/${target.recoveryThreshold}) satisfied; atomic transition committed.`,
-                    },
-                  ],
-                }
-              : inc,
-          ),
-        );
-        notify('info', `Committed recovery transition DOWN → UP for "${key}".`);
-      } else {
-        const newIncident: ClientIncident = {
-          id: 400 + incidents.length + 2,
-          monitorId: target.id,
-          monitorKey: target.key,
-          monitorName: target.name,
-          monitorType: target.config.type,
-          firstFailureAt: nextTime - target.intervalSeconds * 2,
-          confirmedAt: nextTime,
-          resolvedAt: null,
-          resolutionReason: null,
-          errorCode: 'CONNECTION_REFUSED',
-          summary: `Confirmed outage after ${target.failureThreshold} consecutive probe failures`,
-          failedAssertion: `${target.config.type} probe failed confirmation streak (${target.failureThreshold}/${target.failureThreshold})`,
-          failureThresholdUsed: target.failureThreshold,
-          recoveryThresholdUsed: target.recoveryThreshold,
-          notificationsSent: 2,
-          events: [
-            {
-              id: `ev-open-1-${Date.now()}`,
-              timestamp: nextTime - target.intervalSeconds * 2,
-              kind: 'FIRST_FAILURE',
-              title: `Failure streak 1 / ${target.failureThreshold}`,
-              detail:
-                'Initial DOWN sample recorded; anti-flapping streak started.',
-            },
-            {
-              id: `ev-open-2-${Date.now()}`,
-              timestamp: nextTime,
-              kind: 'CONFIRMED_DOWN',
-              title: 'Transition committed: UP → DOWN',
-              detail:
-                'Triggering check, monitor_state, incident record, and notification_outbox rows committed in one SQLite transaction.',
-            },
-          ],
-        };
-        setIncidents((prev) => [newIncident, ...prev]);
-        setOutbox((prev) => [
-          {
-            id: 900 + prev.length + 5,
-            idempotencyKey: `tr_${Date.now()}_${target.key}_ops-webhook`,
-            monitorKey: target.key,
-            channelKey: 'ops-webhook',
-            transition: 'INCIDENT_OPENED',
-            state: 'DELIVERED',
-            attempts: 1,
-            nextRetryAt: null,
-            createdAt: nextTime,
-          },
-          ...prev,
-        ]);
-        notify(
-          'error',
-          `Confirmed DOWN transition for "${key}". Incident #${newIncident.id} opened and queued to outbox.`,
-          key,
-        );
-      }
-      flashMonitorRow(key);
-    },
-    [flashMonitorRow, incidents.length, monitors, notify, nowEpoch],
-  );
-
   const openNewMonitorForm = useCallback(
     (defaultProject?: string | unknown) => {
       if (demoMode) {
@@ -1330,7 +1092,11 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
             notify('info', `Updated monitor "${res.monitor.key}".`);
           } else {
             const res = await createMonitorApi(payload);
-            setMonitors((prev) => [res.monitor, ...prev]);
+            // The live event for this monitor can arrive before this response.
+            setMonitors((prev) => [
+              res.monitor,
+              ...prev.filter((m) => m.key !== res.monitor.key),
+            ]);
             setSelectedMonitorKey(res.monitor.key);
             if (res.heartbeatToken) {
               notify(
@@ -1451,9 +1217,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
         };
         setMonitors((prev) => [created, ...prev]);
         setSelectedMonitorKey(trimmedKey);
-        if (datasetPreset === 'empty') {
-          setDatasetPresetState('default');
-        }
         notify(
           'info',
           `Created UI-owned monitor "${trimmedKey}" with initial health UNKNOWN.`,
@@ -1464,7 +1227,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       setEditingMonitorKey(null);
       return { ok: true };
     },
-    [backendMode, datasetPreset, demoMode, monitors, notify, nowEpoch],
+    [backendMode, demoMode, monitors, notify, nowEpoch],
   );
 
   const archiveMonitor = useCallback(
@@ -1569,6 +1332,33 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       );
     },
     [backendMode, demoMode, notify, nowEpoch],
+  );
+
+  const attachChannel = useCallback(
+    async (key: string) => {
+      const added = (m: ClientMonitor): ClientMonitor =>
+        m.source === 'ui' && !m.channels?.includes(key)
+          ? { ...m, channels: [...(m.channels ?? []), key] }
+          : m;
+      if (backendMode !== 'live') {
+        setMonitors((prev) => prev.map(added));
+        return;
+      }
+      try {
+        const res = await attachChannelApi(key);
+        const byKey = new Map(res.monitors.map((m) => [m.key, m]));
+        setMonitors((prev) => prev.map((m) => byKey.get(m.key) ?? m));
+        notify('info', `Alerts from your monitors now go to "${key}".`);
+      } catch (error) {
+        notify(
+          'error',
+          error instanceof Error
+            ? error.message
+            : 'Unable to use this channel.',
+        );
+      }
+    },
+    [backendMode, notify],
   );
 
   const createChannel = useCallback(
@@ -1684,8 +1474,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       outbox,
       telemetry,
       nowEpoch,
-      datasetPreset,
-      liveStreamEnabled,
       connectionLost,
       demoMode,
       densityMode,
@@ -1713,11 +1501,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       openNewMonitorForm,
       openEditMonitorForm,
       closeMonitorForm,
-      setDatasetPreset,
-      simulateRecovery,
-      simulateOutage,
-      setLiveStreamEnabled,
-      setDemoMode,
       pushToast: notify,
       dismissToast,
       runCheckNow,
@@ -1726,10 +1509,10 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       togglePauseMonitor,
       toggleMaintenanceMonitor,
       togglePublishMonitor,
-      simulateOutageTransition,
       saveMonitor,
       archiveMonitor,
       triggerTestNotification,
+      attachChannel,
       createChannel,
       deleteChannel,
     }),
@@ -1741,8 +1524,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       channels,
       clearMonitorSelection,
       closeMonitorForm,
+      attachChannel,
       createChannel,
-      datasetPreset,
       defaultProjectForNew,
       deleteChannel,
       demoMode,
@@ -1755,7 +1538,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isNewMonitorOpen,
       isShortcutsOpen,
       lastProbeTicker,
-      liveStreamEnabled,
       connectionLost,
       login,
       logout,
@@ -1773,10 +1555,6 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       selectedMonitorKey,
       selectedMonitorKeys,
       selectedProjectFilter,
-      setDatasetPreset,
-      simulateRecovery,
-      simulateOutage,
-      simulateOutageTransition,
       telemetry,
       toasts,
       toggleBatchPause,

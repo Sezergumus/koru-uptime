@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { CliCommand } from './cli-command.tsx';
 import { CopyButton } from './copy-button.tsx';
 import { ErrorBudgetBar } from './error-budget-bar.tsx';
 import {
@@ -35,7 +36,6 @@ import {
   type SegmentedOption,
 } from './segmented-control.tsx';
 import { resolveVisualState, StatusBadge, StatusDot } from './status-dot.tsx';
-import { TerminalProbeConsole } from './terminal-probe-console.tsx';
 import type { ClientMonitor } from './types.ts';
 import { DetailedUptimeBar } from './uptime-bar.tsx';
 
@@ -344,15 +344,7 @@ export function MonitorInspector(props: {
             </div>
           </>
         ) : section === 'terminal' ? (
-          <div className="space-y-4">
-            <TerminalProbeConsole key={monitor.key} monitor={monitor} />
-            <p className="text-[12px] leading-relaxed text-[#8A8F98]">
-              This probe console simulates execution of the Koru CLI engine
-              against this target. Probe outputs include low-level DNS
-              resolution, TCP handshake, TLS ALPN negotiation, and HTTP response
-              TTFB timings.
-            </p>
-          </div>
+          <CliCommand monitor={monitor} />
         ) : (
           <>
             {/* Metadata summary */}

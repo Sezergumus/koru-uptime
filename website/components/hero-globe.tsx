@@ -210,7 +210,7 @@ export function HeroGlobe(props: { readonly children?: ReactNode }) {
         <div className="hero-copy relative z-10 mx-auto max-w-3xl text-center">
           <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#0F1012]/80 py-1 pr-3.5 pl-1.5 backdrop-blur-md">
             <span className="font-mono-tabular rounded-full bg-[#EDEDEF] px-2.5 py-0.5 text-[11px] font-semibold text-[#08090A]">
-              v0.1.0
+              v0.1.1
             </span>
             <span className="text-[12.5px] text-[#A1A6B0]">
               Single-process Node.js monitoring

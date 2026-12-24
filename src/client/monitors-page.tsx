@@ -18,7 +18,6 @@ import {
   Trash2,
   Wrench,
   X,
-  Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -194,22 +193,10 @@ function parseSmartQuery(raw: string): ParsedSmartFilter {
   };
 }
 
-const SKELETON_ROW_KEYS = [
-  'sk-1',
-  'sk-2',
-  'sk-3',
-  'sk-4',
-  'sk-5',
-  'sk-6',
-  'sk-7',
-  'sk-8',
-] as const;
-
 export function MonitorsPage() {
   const {
     nowEpoch,
     monitors,
-    datasetPreset,
     densityMode,
     selectedProjectFilter,
     selectedMonitorKey,
@@ -231,10 +218,8 @@ export function MonitorsPage() {
     runCheckNow,
     togglePauseMonitor,
     toggleMaintenanceMonitor,
-    simulateOutageTransition,
     archiveMonitor,
     pushToast,
-    setDatasetPreset,
   } = useMonitorStore();
 
   const navigate = useNavigate();
@@ -484,8 +469,8 @@ export function MonitorsPage() {
           },
         },
         {
-          id: 'cli-sim',
-          label: 'Test in CLI Simulator',
+          id: 'cli',
+          label: 'Show CLI command',
           icon: Terminal,
           onSelect: () => {
             setInspectorSection('terminal');
@@ -515,15 +500,6 @@ export function MonitorsPage() {
               : 'Enter maintenance mode',
           icon: Wrench,
           onSelect: () => toggleMaintenanceMonitor(monitor.key),
-        },
-        {
-          id: 'sim-outage',
-          label:
-            monitor.health === 'DOWN'
-              ? 'Simulate recovery (DOWN → UP)'
-              : 'Simulate outage (UP → DOWN)',
-          icon: Zap,
-          onSelect: () => simulateOutageTransition(monitor.key),
         },
         {
           id: 'compare',
@@ -605,7 +581,6 @@ export function MonitorsPage() {
       pushToast,
       runCheckNow,
       setSelectedMonitorKey,
-      simulateOutageTransition,
       toggleMaintenanceMonitor,
       togglePauseMonitor,
     ],
@@ -975,44 +950,17 @@ export function MonitorsPage() {
             selectedMonitorKeys.size > 0 ? 'pb-20' : ''
           }`}
         >
-          {datasetPreset === 'loading' ? (
-            <div>
-              {SKELETON_ROW_KEYS.map((rowKey) => (
-                <div
-                  key={rowKey}
-                  className="flex h-[38px] items-center justify-between border-b border-white/[0.04] px-5"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <span className="h-2 w-2 rounded-full bg-white/[0.08]" />
-                    <span className="h-3.5 w-44 animate-pulse rounded bg-white/[0.07]" />
-                    <span className="h-3.5 w-64 animate-pulse rounded bg-white/[0.04]" />
-                  </div>
-                  <div className="flex items-center gap-6">
-                    <span className="hidden h-3.5 w-36 animate-pulse rounded bg-white/[0.05] md:inline-block" />
-                    <span className="h-3.5 w-12 animate-pulse rounded bg-white/[0.07]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : monitors.length === 0 ? (
+          {monitors.length === 0 ? (
             <div className="mx-auto max-w-lg py-16 px-6 text-center space-y-4">
               <div className="space-y-1.5">
                 <h2 className="text-[16px] font-semibold text-[#EDEDEF]">
                   No monitors configured
                 </h2>
                 <p className="text-[13.5px] text-[#8A8F98]">
-                  Create an HTTP, TCP, DNS, SSL, or heartbeat monitor, or load
-                  the sample infrastructure dataset.
+                  Add an HTTP, TCP, DNS, SSL, or heartbeat monitor to start.
                 </p>
               </div>
               <div className="flex items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDatasetPreset('default')}
-                  className="h-9 rounded-[6px] border border-white/[0.1] bg-[#0F1012] px-4 text-[13px] font-medium text-[#EDEDEF] hover:bg-[#141518]"
-                >
-                  Load sample monitors
-                </button>
                 <button
                   type="button"
                   onClick={() => openNewMonitorForm()}
@@ -1160,7 +1108,7 @@ export function MonitorsPage() {
                           <span className="truncate text-[13px] font-medium text-[#EDEDEF]">
                             {section.sectionName}
                           </span>
-                          <span className="font-mono-tabular text-[12px] text-[#7A8089]">
+                          <span className="font-mono-tabular text-[12px] text-[#7A8089] max-sm:hidden">
                             {section.items.length}
                           </span>
                           {section.downCount > 0 ? (
@@ -1186,7 +1134,7 @@ export function MonitorsPage() {
                             className="hover-reveal pressable inline-flex h-6 items-center gap-1 rounded-[4px] px-2 text-[12px] text-[#8A8F98] hover:bg-white/[0.05] hover:text-[#EDEDEF] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
                           >
                             <Plus className="h-3 w-3" />
-                            <span>Add path</span>
+                            <span className="max-sm:sr-only">Add path</span>
                           </button>
                         ) : null}
 

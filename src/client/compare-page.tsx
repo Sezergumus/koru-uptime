@@ -114,7 +114,7 @@ function EndpointCompareCard(props: {
     >
       {/* Selector Header */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] border font-mono-tabular text-[11.5px] font-semibold ${
               isA
@@ -127,14 +127,16 @@ function EndpointCompareCard(props: {
           <CustomSelect<string>
             ariaLabel={`Select Monitor ${side}`}
             size="sm"
-            className="w-[230px]"
+            className="w-full min-w-0 max-w-[230px]"
             value={monitor.key}
             options={props.options}
             onChange={props.onChangeMonitor}
           />
         </div>
 
-        <StatusBadge state={visualState} />
+        <div className="shrink-0">
+          <StatusBadge state={visualState} />
+        </div>
       </div>
 
       {/* Endpoint Identity */}
@@ -148,7 +150,7 @@ function EndpointCompareCard(props: {
             <FolderGit2 className="h-3 w-3 text-[#7A8089]" />
             <span>{monitor.project}</span>
           </span>
-          <span className="truncate font-mono-tabular text-[11.5px] text-[#7A8089]">
+          <span className="w-full truncate font-mono-tabular text-[11.5px] text-[#7A8089]">
             {formatMonitorTarget(monitor.config)}
           </span>
         </div>
@@ -735,22 +737,22 @@ export function ComparePage() {
             </div>
 
             <div className="divide-y divide-white/[0.05] text-[12.5px]">
-              <div className="grid grid-cols-12 bg-[#08090A]/60 px-5 py-2.5 text-[11.5px] font-medium text-[#8A8F98]">
+              <div className="grid grid-cols-12 gap-x-2 bg-[#08090A]/60 px-5 py-2.5 text-[11.5px] font-medium text-[#8A8F98]">
                 <span className="col-span-4">Metric</span>
-                <span className="col-span-3 text-[#EDEDEF]">
+                <span className="col-span-3 truncate text-[#EDEDEF]">
                   A · {monitorA.name}
                 </span>
                 <span className="col-span-2 text-center">Delta</span>
-                <span className="col-span-3 text-right text-[#A5B4FC]">
+                <span className="col-span-3 truncate text-right text-[#A5B4FC]">
                   B · {monitorB.name}
                 </span>
               </div>
 
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
+              <div className="grid grid-cols-12 items-center gap-x-2 px-5 max-sm:text-[11.5px] py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
                   90d uptime
                 </span>
-                <span className="col-span-3 text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatUptimePct(uptimeA)}
                 </span>
                 <span className="col-span-2 text-center text-[11.5px] text-[#62666D]">
@@ -758,12 +760,12 @@ export function ComparePage() {
                     ? `${(uptimeA - uptimeB).toFixed(2)}%`
                     : '-'}
                 </span>
-                <span className="col-span-3 text-right text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-right text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatUptimePct(uptimeB)}
                 </span>
               </div>
 
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
+              <div className="grid grid-cols-12 items-center gap-x-2 px-5 max-sm:text-[11.5px] py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
                   30d Error Budget Remaining (99.9%)
                 </span>
@@ -784,11 +786,11 @@ export function ComparePage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
+              <div className="grid grid-cols-12 items-center gap-x-2 px-5 max-sm:text-[11.5px] py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
                   p50 (Median Latency)
                 </span>
-                <span className="col-span-3 text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatLatencyMs(quantA.p50)}
                 </span>
                 <span className="col-span-2 text-center text-[11.5px] text-[#62666D]">
@@ -796,38 +798,38 @@ export function ComparePage() {
                     ? `+${Math.round(quantA.p50 - quantB.p50)}ms`
                     : `${Math.round(quantA.p50 - quantB.p50)}ms`}
                 </span>
-                <span className="col-span-3 text-right text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-right text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatLatencyMs(quantB.p50)}
                 </span>
               </div>
 
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
+              <div className="grid grid-cols-12 items-center gap-x-2 px-5 max-sm:text-[11.5px] py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
                   p95 / p99 Tail Latency
                 </span>
-                <span className="col-span-3 text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatLatencyMs(quantA.p95)} / {formatLatencyMs(quantA.p99)}
                 </span>
                 <span className="col-span-2 text-center text-[11.5px] text-[#62666D]">
                   {Math.round(quantA.p99 - quantB.p99)}ms tail
                 </span>
-                <span className="col-span-3 text-right text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-right text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {formatLatencyMs(quantB.p95)} / {formatLatencyMs(quantB.p99)}
                 </span>
               </div>
 
-              <div className="grid grid-cols-12 items-center px-5 py-2.5 font-mono-tabular">
+              <div className="grid grid-cols-12 items-center gap-x-2 px-5 max-sm:text-[11.5px] py-2.5 font-mono-tabular">
                 <span className="col-span-4 font-sans text-[#8A8F98]">
                   Anti-Flapping Thresholds
                 </span>
-                <span className="col-span-3 text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {monitorA.failureThreshold} fail /{' '}
                   {monitorA.recoveryThreshold} ok
                 </span>
                 <span className="col-span-2 text-center text-[11.5px] text-[#62666D]">
                   {monitorA.intervalSeconds}s vs {monitorB.intervalSeconds}s
                 </span>
-                <span className="col-span-3 text-right text-[#EDEDEF]">
+                <span className="col-span-3 min-w-0 text-right text-[#EDEDEF] [overflow-wrap:anywhere]">
                   {monitorB.failureThreshold} fail /{' '}
                   {monitorB.recoveryThreshold} ok
                 </span>

@@ -63,6 +63,21 @@
   opacity: 1;
 }
 
+.koru-light {
+  position: absolute;
+  inset: 0;
+  transition: --glow 420ms ease-in-out;
+  background: radial-gradient(
+    circle var(--reach) at var(--x) var(--y),
+    rgba(var(--glow), 0.3),
+    rgba(var(--glow), 0.19) 22%,
+    rgba(var(--glow), 0.1) 45%,
+    rgba(var(--glow), 0.035) 72%,
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
 /* The status dot of the logo, as a small lamp. */
 .koru-dot {
   position: absolute;

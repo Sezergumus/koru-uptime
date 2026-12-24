@@ -57,10 +57,12 @@ export const OverviewActivity = memo(function OverviewActivity(props: {
               onFocus={() => props.onPoint([incident.monitorKey])}
               onBlur={() => props.onPoint(null)}
             >
-              <StatusDot
-                state={isOpen ? 'DOWN' : hasRecovered ? 'UP' : 'UNKNOWN'}
-                pulse={isOpen}
-              />
+              <span className="flex h-[1lh] shrink-0 items-center self-start">
+                <StatusDot
+                  state={isOpen ? 'DOWN' : hasRecovered ? 'UP' : 'UNKNOWN'}
+                  pulse={isOpen}
+                />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-3">
                   <span className="min-w-0 flex-1 truncate font-medium">

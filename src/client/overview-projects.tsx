@@ -70,7 +70,9 @@ export const OverviewProjects = memo(function OverviewProjects(props: {
             onFocus={() => props.onPoint(project.keys)}
             onBlur={() => props.onPoint(null)}
           >
-            <StatusDot state={project.state} />
+            <span className="flex h-[1lh] shrink-0 items-center self-start">
+              <StatusDot state={project.state} />
+            </span>
             <button
               type="button"
               className="overview-project-link"

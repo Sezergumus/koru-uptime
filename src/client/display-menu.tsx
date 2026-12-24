@@ -55,7 +55,7 @@ export function DisplayMenu(props: {
         }`}
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
-        <span>Display</span>
+        <span className="max-[359px]:sr-only">Display</span>
         {props.isCustomized ? (
           <span
             title="Display options changed"

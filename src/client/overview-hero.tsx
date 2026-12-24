@@ -1,7 +1,8 @@
 // Renders the Overview header: the engraved koru, the current state in words, and key figures.
-import { ArrowRight, Maximize2, Play, Plus } from 'lucide-react';
+import { ArrowRight, Maximize2, Play } from 'lucide-react';
 import { useMemo } from 'react';
 import { startOfUtcDay } from './daily-health.ts';
+import { FirstMonitor } from './first-monitor.tsx';
 import {
   computeTimeWeightedUptimePct,
   formatDurationSeconds,
@@ -29,6 +30,10 @@ function median(values: readonly number[]): number | null {
     : (upper + lower) / 2;
 }
 
+function isRedirect(monitor: ClientMonitor): boolean {
+  return /status 3\d\d/.test(monitor.lastDiagnostic ?? '');
+}
+
 export function OverviewHero(props: {
   readonly monitors: readonly ClientMonitor[];
   readonly nowEpoch: number;
@@ -38,8 +43,8 @@ export function OverviewHero(props: {
   readonly connectionLost: boolean;
   readonly isWall: boolean;
   readonly onOpenWall: () => void;
-  readonly onAddMonitor: () => void;
   readonly onInspect: (key: string) => void;
+  readonly onEdit: (key: string) => void;
   readonly onRunCheck: (key: string) => void;
   readonly onShowIssues: () => void;
 }) {
@@ -105,14 +110,22 @@ export function OverviewHero(props: {
       : buckets.flatMap((b) => (b.latencyAvg === null ? [] : [b.latencyAvg])),
   );
 
+  // Three failures confirm an outage, so a first check that fails is shown before that.
+  const unanswered =
+    liveState === 'idle'
+      ? active.find((m) => m.recentChecks[0]?.status === 'DOWN')
+      : undefined;
+
   const leadGroup = down.length > 0 ? down : degraded;
   const headline =
     lead === undefined
       ? monitors.length === 0
-        ? 'Nothing to\u00a0watch\u00a0yet'
+        ? 'What should Koru\u00a0watch?'
         : liveState === 'up'
           ? 'Everything is\u00a0up'
-          : 'Waiting for the first checks'
+          : unanswered
+            ? 'The first check failed'
+            : 'Waiting for the first check'
       : leadGroup.length === 1
         ? `${lead.name.replace(/\s*\([^)]*\)$/, '')} is\u00a0${liveState}`
         : `${leadGroup.length} monitors are\u00a0${liveState}`;
@@ -202,24 +215,37 @@ export function OverviewHero(props: {
             ) : monitors.length === 0 ? (
               <>
                 <p>
-                  Add your first monitor and the koru wakes up with its first
-                  successful check. You can also define monitors in koru.yml.
+                  {props.isWall
+                    ? 'The koru wakes up with your first monitor.'
+                    : 'Paste an address and press Enter. The koru wakes up with the first successful check.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={props.onAddMonitor}
-                  className="btn-tactile mt-6 inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New monitor
-                </button>
+                {props.isWall ? null : <FirstMonitor />}
               </>
             ) : (
-              <p>
-                {liveState === 'up'
-                  ? `${upCount} of ${monitors.length} monitors are up.`
-                  : 'Results appear here as soon as a check completes.'}
-              </p>
+              <>
+                <p>
+                  {liveState === 'up'
+                    ? `${upCount} of ${monitors.length} monitors are up.`
+                    : unanswered
+                      ? `${unanswered.name}: ${unanswered.lastDiagnostic ?? unanswered.lastErrorCode ?? 'no answer'}. ${
+                          isRedirect(unanswered)
+                            ? 'This address leads to another one, so use the final address.'
+                            : 'Koru checks again before it calls this an outage.'
+                        }`
+                      : active.some((m) => m.recentChecks.length > 0)
+                        ? 'The first check passed. One more confirms it.'
+                        : 'The result appears here in a moment.'}
+                </p>
+                {unanswered?.source === 'ui' && !props.isWall ? (
+                  <button
+                    type="button"
+                    onClick={() => props.onEdit(unanswered.key)}
+                    className="btn-tactile mt-6 inline-flex h-9 items-center rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+                  >
+                    Edit monitor
+                  </button>
+                ) : null}
+              </>
             )}
           </>
         )}

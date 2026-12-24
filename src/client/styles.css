@@ -228,6 +228,7 @@ body {
   pointer-events: none;
 }
 
+.overview-copy form,
 .overview-copy button,
 .overview-copy [title] {
   pointer-events: auto;
@@ -343,6 +344,111 @@ body {
 .overview-body {
   position: relative;
   padding: 32px 40px 56px;
+}
+
+.first-monitor {
+  max-width: 440px;
+  margin-top: 24px;
+}
+
+.first-monitor-field {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  background: #101114;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 8px;
+}
+
+.first-monitor-field:focus-within {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.first-monitor-field input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 10px;
+  font-size: 16px;
+  outline: none;
+}
+
+.first-monitor-field input::placeholder {
+  color: #7f858e;
+}
+
+.first-monitor-field button {
+  height: 40px;
+  padding-inline: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #08090a;
+  background: #ededef;
+  border-radius: 5px;
+}
+
+.first-monitor-field button:disabled {
+  opacity: 0.6;
+}
+
+.overview-copy .first-monitor p {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.overview-copy .first-monitor p[role="alert"] {
+  color: #f0b45c;
+}
+
+.first-monitor-more {
+  padding-block: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #ededef;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+
+.notification-reminder {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 8px 8px 16px;
+  margin-bottom: 32px;
+  font-size: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.notification-reminder p {
+  flex: 1;
+}
+
+.notification-reminder-action {
+  min-height: 32px;
+  padding-inline: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 5px;
+}
+
+.notification-reminder-action:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.notification-reminder-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text-secondary);
+  border-radius: 5px;
+}
+
+.notification-reminder-close:hover {
+  color: var(--text-primary);
 }
 
 .overview-issues {
@@ -657,6 +763,20 @@ body {
   .overview-body {
     padding-inline: 20px;
   }
+
+  .notification-reminder {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .notification-reminder p {
+    flex-basis: 100%;
+    padding-top: 4px;
+  }
+
+  .notification-reminder-close {
+    margin-left: auto;
+  }
 }
 
 .overview-section-title {
@@ -712,6 +832,12 @@ body {
   transition: background-color 150ms var(--ease-out);
 }
 
+@media (max-width: 639px) {
+  .overview-project {
+    grid-template-columns: 8px minmax(0, 1.2fr) minmax(0, 1fr) 70px;
+  }
+}
+
 /* The divider follows the text, not the wider hover area. */
 .overview-list > .overview-project {
   border-top: 0;
@@ -765,6 +891,13 @@ body {
   border-width: 2px 1.5px;
   border-radius: 3px;
   transition: opacity 150ms var(--ease-out);
+}
+
+@media (max-width: 639px) {
+  .overview-project-days button {
+    border-inline-width: 0 1px;
+    border-radius: 1px;
+  }
 }
 
 .overview-project-days button[data-day="up"] {

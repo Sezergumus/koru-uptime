@@ -155,11 +155,12 @@ function ToastCard(props: {
       className="surface-float-up surface-elevated-glass pointer-events-auto flex items-start justify-between gap-3 rounded-[8px] border border-white/[0.1] px-3.5 py-3 text-[#EDEDEF] select-none cursor-grab active:cursor-grabbing"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <div className="mt-1.5 shrink-0">
+        {/* As tall as one line of text, so the dot sits on the first line. */}
+        <div className="flex h-5 shrink-0 items-center">
           <StatusDot state={dotState} pulse={dotState === 'DOWN'} />
         </div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-[12.5px] leading-relaxed text-[#EDEDEF]">
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-[12.5px] leading-5 text-[#EDEDEF] [overflow-wrap:anywhere]">
             {toast.message}
           </p>
           {toast.monitorKey !== undefined ? (

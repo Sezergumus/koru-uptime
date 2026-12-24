@@ -1594,7 +1594,7 @@ export const INITIAL_OUTBOX: readonly OutboxEntry[] = [
 ];
 
 export const INITIAL_ENGINE_TELEMETRY: EngineTelemetry = {
-  version: '0.1.0',
+  version: '0.1.1',
   schemaVersion: 2,
   journalMode: 'WAL',
   synchronousMode: 'NORMAL',

@@ -82,9 +82,7 @@ export function LatencyPercentileBar(props: {
       {/* Numerical Benchmarks */}
       <div className="grid grid-cols-4 gap-2 pt-1 font-mono-tabular text-[11.5px]">
         <div>
-          <div className="text-micro text-[10.5px] text-[#7A8089]">
-            p50 (median)
-          </div>
+          <div className="text-micro text-[10.5px] text-[#7A8089]">p50</div>
           <div className="font-medium text-[#EDEDEF]">
             {formatLatencyMs(percentiles.p50)}
           </div>
@@ -102,9 +100,7 @@ export function LatencyPercentileBar(props: {
           </div>
         </div>
         <div>
-          <div className="text-micro text-[10.5px] text-[#7A8089]">
-            p99 (tail)
-          </div>
+          <div className="text-micro text-[10.5px] text-[#7A8089]">p99</div>
           <div className="font-medium text-[#EDEDEF]">
             {formatLatencyMs(percentiles.p99)}
           </div>

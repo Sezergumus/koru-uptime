@@ -73,7 +73,7 @@ export function ShortcutsDialog() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close keyboard shortcuts"
@@ -84,7 +84,7 @@ export function ShortcutsDialog() {
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
-        className="surface-popover surface-elevated-glass relative z-10 w-full max-w-[480px] rounded-[6px] border border-white/[0.1] p-4 text-[#EDEDEF]"
+        className="surface-popover surface-elevated-glass relative z-10 flex max-h-full w-full max-w-[480px] flex-col rounded-[6px] border border-white/[0.1] p-4 text-[#EDEDEF]"
       >
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
           <h2 className="text-[13.5px] font-semibold">Keyboard Shortcuts</h2>
@@ -99,7 +99,7 @@ export function ShortcutsDialog() {
           </button>
         </div>
 
-        <div className="mt-3 space-y-4">
+        <div className="mt-3 min-h-0 space-y-4 overflow-y-auto">
           {SHORTCUT_GROUPS.map((group) => (
             <div key={group.title} className="space-y-1.5">
               <div className="text-[11px] font-medium text-[#8A8F98]">
@@ -109,10 +109,10 @@ export function ShortcutsDialog() {
                 {group.items.map((item) => (
                   <div
                     key={item.keys}
-                    className="flex items-center justify-between px-3 py-1.5 text-[12px]"
+                    className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]"
                   >
                     <span className="text-[#EDEDEF]">{item.label}</span>
-                    <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#8A8F98]">
+                    <kbd className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#8A8F98]">
                       {item.keys}
                     </kbd>
                   </div>

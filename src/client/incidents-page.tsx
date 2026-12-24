@@ -63,10 +63,10 @@ export function IncidentsPage() {
   );
 
   return (
-    <div className="flex min-w-0 flex-1 overflow-hidden">
+    <div className="relative flex min-w-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Page Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4 max-sm:px-5">
           <div>
             <h1 className="heading-display text-[18px] font-semibold text-[#EDEDEF]">
               Incidents
@@ -81,7 +81,7 @@ export function IncidentsPage() {
         </div>
 
         {/* Simple Filter Bar */}
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0F1012]/40 px-6 max-sm:px-5">
           <SegmentedControl<IncidentStateFilter>
             ariaLabel="Incident filter"
             size="sm"
@@ -90,7 +90,7 @@ export function IncidentsPage() {
             onChange={setStateFilter}
           />
 
-          <div className="flex items-center gap-8 text-[12px] text-[#7A8089]">
+          <div className="flex items-center gap-8 text-[12px] text-[#7A8089] max-sm:hidden">
             <span className="w-[80px] text-right">Duration</span>
             <span className="w-[84px] text-right">Started</span>
           </div>
@@ -183,23 +183,23 @@ export function IncidentsPage() {
                       setSelectedIncidentId(isSelected ? null : inc.id);
                     }
                   }}
-                  className={`flex h-[48px] cursor-pointer items-center justify-between border-b border-white/[0.06] px-6 transition-colors duration-150 select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30 ${
+                  className={`flex min-h-12 cursor-pointer items-center justify-between border-b border-white/[0.06] px-6 transition-colors duration-150 select-none focus:outline-none max-sm:px-5 max-sm:py-2.5 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/30 ${
                     isSelected
                       ? 'bg-[#141518] text-[#EDEDEF]'
                       : 'hover:bg-[#141518]/65'
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-6">
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-6 max-sm:pr-4">
                     <StatusDot state={isOpen ? 'DOWN' : 'UP'} pulse={isOpen} />
-                    <span className="w-[220px] shrink-0 truncate text-[14px] font-medium text-[#EDEDEF]">
+                    <span className="w-[220px] shrink-0 truncate text-[14px] max-sm:w-auto max-sm:shrink font-medium text-[#EDEDEF]">
                       {inc.monitorName}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[#8A8F98]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-[#8A8F98] max-sm:hidden">
                       {inc.summary}
                     </span>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-8 font-mono-tabular text-[13px]">
+                  <div className="flex shrink-0 items-center gap-8 font-mono-tabular text-[13px] max-sm:flex-col max-sm:items-end max-sm:gap-0.5 max-sm:text-[12px]">
                     <span className="w-[80px] text-right text-[#EDEDEF]">
                       {formatDurationSeconds(duration)}
                     </span>
@@ -219,7 +219,7 @@ export function IncidentsPage() {
 
       {/* Incident Drawer */}
       {selectedIncident !== null ? (
-        <aside className="surface-drawer-right flex h-full w-[440px] shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012]">
+        <aside className="surface-drawer-right flex h-full w-[440px] max-w-full shrink-0 flex-col border-l border-white/[0.06] bg-[#0F1012] max-[1099px]:absolute max-[1099px]:inset-y-0 max-[1099px]:right-0 max-[1099px]:z-40">
           <div className="border-b border-white/[0.06] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[13px] font-medium text-[#8A8F98]">
@@ -296,11 +296,11 @@ export function IncidentsPage() {
                     key={ev.id}
                     className="rounded-[6px] border border-white/[0.06] bg-[#08090A] p-3.5 space-y-1"
                   >
-                    <div className="flex items-center justify-between text-[13px]">
+                    <div className="flex items-baseline justify-between gap-3 text-[13px]">
                       <span className="font-medium text-[#EDEDEF]">
                         {ev.title}
                       </span>
-                      <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                      <span className="shrink-0 font-mono-tabular text-[12px] text-[#62666D]">
                         {formatRelativeTime(ev.timestamp, nowEpoch)}
                       </span>
                     </div>

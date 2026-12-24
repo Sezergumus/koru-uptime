@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyButton } from './copy-button.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
+import { channelsThatReachSomeone } from './first-run.ts';
 import { toKoruYamlSnippet } from './formatters.ts';
 import { formatSampleHeartbeatPreview, INITIAL_MONITORS } from './mock-data.ts';
 import { type MonitorFormDraft, useMonitorStore } from './monitor-store.tsx';
@@ -22,6 +23,7 @@ const DNS_RECORD_OPTIONS: readonly SelectOption<'A' | 'AAAA'>[] = [
 ];
 
 const LAYER_OPTIONS: readonly SelectOption[] = [
+  { value: 'General', label: 'General' },
   { value: 'Core API', label: 'Core API' },
   { value: 'Edge & DNS', label: 'Edge & DNS' },
   { value: 'Data & Storage', label: 'Data & Storage' },
@@ -48,17 +50,17 @@ export function MonitorFormDrawer() {
 
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
-  const [project, setProject] = useState('Storefront & Checkout');
-  const [group, setGroup] = useState('Core API');
+  const [project, setProject] = useState('Default');
+  const [group, setGroup] = useState('General');
   const [protocol, setProtocol] = useState<ClientProtocol>('HTTP');
-  const [url, setUrl] = useState('https://api.internal.acme.dev/healthz');
-  const [expectedStatus, setExpectedStatus] = useState('200');
-  const [contains, setContains] = useState('ok');
-  const [host, setHost] = useState('10.0.14.25');
-  const [port, setPort] = useState('5432');
+  const [url, setUrl] = useState('');
+  const [expectedStatus, setExpectedStatus] = useState('');
+  const [contains, setContains] = useState('');
+  const [host, setHost] = useState('');
+  const [port, setPort] = useState('');
   const [dnsRecord, setDnsRecord] = useState<'A' | 'AAAA'>('A');
-  const [expectedAddress, setExpectedAddress] = useState('198.51.100.42');
-  const [dnsServer, setDnsServer] = useState('1.1.1.1:53');
+  const [expectedAddress, setExpectedAddress] = useState('');
+  const [dnsServer, setDnsServer] = useState('');
   const [warnDays, setWarnDays] = useState('14');
   const [expectedEverySeconds, setExpectedEverySeconds] = useState('3600');
   const [graceSeconds, setGraceSeconds] = useState('300');
@@ -71,6 +73,9 @@ export function MonitorFormDrawer() {
     [],
   );
   const [formError, setFormError] = useState<string | null>(null);
+  // Read when the form opens, so a channel change never clears what was typed.
+  const defaultChannelsRef = useRef<readonly string[]>([]);
+  defaultChannelsRef.current = channelsThatReachSomeone(channels);
   const keyInputRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -145,19 +150,19 @@ export function MonitorFormDrawer() {
       }
       setFormError(null);
     } else if (isNewMonitorOpen) {
-      setKey('payments-ledger-api');
-      setName('Payments Ledger (/v1/ledger/ready)');
-      setProject(defaultProjectForNew ?? 'Billing & Ledger');
-      setGroup('Core API');
+      setKey('');
+      setName('');
+      setProject(defaultProjectForNew ?? 'Default');
+      setGroup('General');
       setProtocol('HTTP');
-      setUrl('https://payments.internal.acme.dev/healthz');
-      setExpectedStatus('200');
-      setContains('"status":"ready"');
-      setHost('10.0.14.25');
-      setPort('5432');
+      setUrl('');
+      setExpectedStatus('');
+      setContains('');
+      setHost('');
+      setPort('');
       setDnsRecord('A');
-      setExpectedAddress('198.51.100.42');
-      setDnsServer('1.1.1.1:53');
+      setExpectedAddress('');
+      setDnsServer('');
       setWarnDays('14');
       setExpectedEverySeconds('3600');
       setGraceSeconds('300');
@@ -166,6 +171,7 @@ export function MonitorFormDrawer() {
       setFailureThreshold('3');
       setRecoveryThreshold('2');
       setPublishedOnStatusPage(true);
+      setSelectedChannels(defaultChannelsRef.current);
       setFormError(null);
     }
   }, [defaultProjectForNew, editingMonitor, isNewMonitorOpen]);
@@ -352,6 +358,7 @@ export function MonitorFormDrawer() {
               <input
                 ref={keyInputRef}
                 type="text"
+                placeholder="payments-api"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 required
@@ -365,6 +372,7 @@ export function MonitorFormDrawer() {
               </span>
               <input
                 type="text"
+                placeholder="Payments API"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -373,7 +381,7 @@ export function MonitorFormDrawer() {
             </label>
           </div>
 
-          <div className="grid grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-3 gap-3.5 max-sm:grid-cols-2">
             <div className="space-y-1.5">
               <span className="block text-[12.5px] font-medium text-[#8A8F98]">
                 Project
@@ -423,10 +431,11 @@ export function MonitorFormDrawer() {
             <div className="space-y-3.5 rounded-[6px] border border-white/[0.06] bg-[#08090A] p-4">
               <label className="block space-y-1.5">
                 <span className="text-[12.5px] font-medium text-[#8A8F98]">
-                  Target URL (redirects are not followed automatically)
+                  Target URL (redirects are not followed)
                 </span>
                 <input
                   type="url"
+                  placeholder="https://example.com/health"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   required
@@ -444,19 +453,22 @@ export function MonitorFormDrawer() {
                     max={599}
                     value={expectedStatus}
                     onChange={(e) => setExpectedStatus(e.target.value)}
-                    placeholder="200..299 default"
+                    placeholder="200 to 299"
                     className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12.5px] font-medium text-[#8A8F98]">
-                    Body contains (UTF-8, ≤ 1 MiB)
+                  <span
+                    title="UTF-8 text in the first 1 MiB of the response"
+                    className="text-[12.5px] font-medium text-[#8A8F98]"
+                  >
+                    Body contains
                   </span>
                   <input
                     type="text"
                     value={contains}
                     onChange={(e) => setContains(e.target.value)}
-                    placeholder="Optional substring"
+                    placeholder="Optional text"
                     className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
                   />
                 </label>
@@ -486,6 +498,7 @@ export function MonitorFormDrawer() {
                   type="number"
                   min={1}
                   max={65535}
+                  placeholder="5432"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
                   required
@@ -530,6 +543,7 @@ export function MonitorFormDrawer() {
                   </span>
                   <input
                     type="text"
+                    placeholder="Optional"
                     value={expectedAddress}
                     onChange={(e) => setExpectedAddress(e.target.value)}
                     className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
@@ -541,6 +555,7 @@ export function MonitorFormDrawer() {
                   </span>
                   <input
                     type="text"
+                    placeholder="System default"
                     value={dnsServer}
                     onChange={(e) => setDnsServer(e.target.value)}
                     className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
@@ -570,6 +585,7 @@ export function MonitorFormDrawer() {
                 </span>
                 <input
                   type="number"
+                  placeholder="443"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
                   className="h-9 w-full rounded-[6px] border border-white/[0.08] bg-[#0F1012] px-3 font-mono-tabular text-[13px] text-[#EDEDEF] focus:border-white/25 focus:outline-none"
@@ -617,7 +633,7 @@ export function MonitorFormDrawer() {
           ) : null}
 
           {/* Schedule & Anti-Flapping Thresholds */}
-          <div className="grid grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-4 gap-2.5 max-sm:grid-cols-2">
             <label className="space-y-1.5">
               <span className="text-[12px] font-medium text-[#8A8F98]">
                 Interval (s)
@@ -673,7 +689,7 @@ export function MonitorFormDrawer() {
             </label>
           </div>
 
-          <label className="group flex cursor-pointer items-center gap-3 text-[13px] text-[#8A8F98] transition-colors select-none hover:text-[#EDEDEF]">
+          <label className="group flex cursor-pointer items-start gap-3 text-[13px] leading-5 text-[#8A8F98] transition-colors select-none hover:text-[#EDEDEF]">
             <input
               type="checkbox"
               checked={publishedOnStatusPage}
@@ -682,7 +698,7 @@ export function MonitorFormDrawer() {
             />
             <span
               aria-hidden="true"
-              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-[background-color,border-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-white/30 ${
+              className={`mt-px flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[4px] border transition-[background-color,border-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-white/30 ${
                 publishedOnStatusPage
                   ? 'border-white bg-[#EDEDEF] text-[#08090A]'
                   : 'border-white/20 bg-[#08090A] text-transparent group-hover:border-white/35'

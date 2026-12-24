@@ -177,6 +177,20 @@ export function createChannelApi(payload: unknown) {
   });
 }
 
+export function attachChannelApi(key: string) {
+  return requestJson<{ monitors: ClientMonitor[] }>(
+    `/api/channels/${encodeURIComponent(key)}/attach`,
+    { method: 'POST' },
+  );
+}
+
+export function resolveAddressApi(url: string) {
+  return requestJson<{ url: string }>('/api/resolve-address', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+}
+
 export function deleteChannelApi(key: string) {
   return requestJson<{ ok: boolean }>(
     `/api/channels/${encodeURIComponent(key)}`,

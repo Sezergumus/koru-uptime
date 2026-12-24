@@ -1,6 +1,6 @@
 // Renders a custom keyboard-accessible dropdown menu replacing native browser select elements.
 import { Check, ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type SelectOption<T extends string = string> = {
   readonly value: T;
@@ -26,6 +26,20 @@ export function CustomSelect<T extends string = string>(props: {
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const [opensLeft, setOpensLeft] = useState(false);
+
+  // The list can be wider than its button, so near the right edge it grows to the left.
+  // A dialog may still be sliding in, so the button is measured against it.
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    if (!isOpen || !trigger || !popupRef.current) return;
+    const area = trigger.closest('[role="dialog"]') ?? document.body;
+    setOpensLeft(
+      trigger.getBoundingClientRect().left + popupRef.current.offsetWidth >
+        area.getBoundingClientRect().right - 8,
+    );
+  }, [isOpen]);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const selectedOption = props.options.find((opt) => opt.value === props.value);
@@ -130,6 +144,7 @@ export function CustomSelect<T extends string = string>(props: {
 
       {isOpen ? (
         <div
+          ref={popupRef}
           role="listbox"
           aria-label={props.ariaLabel}
           onKeyDown={(e) => {
@@ -150,7 +165,9 @@ export function CustomSelect<T extends string = string>(props: {
               moveHighlight(props.options.length - 1);
             }
           }}
-          className="surface-popover surface-elevated-glass origin-top-left absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[320px] overflow-hidden rounded-[6px] border border-white/[0.1] p-1"
+          className={`surface-popover surface-elevated-glass absolute z-50 mt-1.5 min-w-full w-max max-w-[min(320px,calc(100vw-2.5rem))] overflow-hidden rounded-[6px] border border-white/[0.1] p-1 ${
+            opensLeft ? 'right-0 origin-top-right' : 'left-0 origin-top-left'
+          }`}
         >
           <div className="max-h-[240px] overflow-y-auto space-y-0.5">
             {props.options.map((opt, idx) => {

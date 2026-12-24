@@ -26,6 +26,7 @@ import {
 import { buildMonitorBadge } from './badge.ts';
 import { METRICS_CONTENT_TYPE, renderMetrics } from './metrics.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { resolveAddress } from './resolveAddress.ts';
 import {
   buildAllMonitorViews,
   buildChannelView,
@@ -1046,6 +1047,70 @@ export function createKoruServerApp(options: ServerOptions): {
       try {
         await notifier.deliverChannelTest(String(req.params.key ?? ''));
         res.json({ ok: true });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  // A new channel stays silent until monitors use it, so this adds it to all of them at once.
+  app.post(
+    '/api/channels/:key/attach',
+    requireAuth,
+    requireBrowserOrigin,
+    requireNotDemo,
+    (req, res) => {
+      const key = String(req.params.key ?? '');
+      if (!storage.getChannel(key)) {
+        res.status(404).json({ error: 'Channel not found.' });
+        return;
+      }
+      const updated = storage.atomically(() =>
+        storage
+          .listMonitors()
+          .filter(
+            (m) =>
+              m.source === 'ui' &&
+              m.mode !== 'ARCHIVED' &&
+              !m.channels.includes(key),
+          )
+          .map((m) =>
+            storage.updateMonitor(m.key, {
+              name: m.name,
+              config: m.config,
+              intervalSeconds: m.intervalSeconds,
+              failureThreshold: m.failureThreshold,
+              recoveryThreshold: m.recoveryThreshold,
+              project: m.project,
+              group: m.group,
+              publishedOnStatusPage: m.publishedOnStatusPage,
+              channels: [...m.channels, key],
+            }),
+          ),
+      );
+      const views = updated.map((m) => buildMonitorView(storage, m));
+      for (const view of views) broadcastPrivate('monitorUpdated', view);
+      res.json({ monitors: views });
+    },
+  );
+
+  app.post(
+    '/api/resolve-address',
+    requireAuth,
+    requireBrowserOrigin,
+    requireNotDemo,
+    async (req, res, next) => {
+      try {
+        const address = (req.body as { url?: unknown } | undefined)?.url;
+        if (typeof address !== 'string' || !/^https?:\/\//i.test(address)) {
+          res.status(400).json({ error: 'url must be an HTTP address.' });
+          return;
+        }
+        if (!URL.canParse(address)) {
+          res.status(400).json({ error: 'url must be an HTTP address.' });
+          return;
+        }
+        res.json({ url: await resolveAddress(address) });
       } catch (error) {
         next(error);
       }

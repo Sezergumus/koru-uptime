@@ -75,7 +75,7 @@ test('compiled CLI prints help and reads its package version', async () => {
   assert.equal((await cli(['--help'], true)).code, 0);
   const result = await cli(['--version'], true);
   assert.equal(result.code, 0);
-  assert.equal(result.stdout.trim(), '0.1.0');
+  assert.equal(result.stdout.trim(), '0.1.1');
 });
 
 test('compiled CLI executes HTTP and reports assertion failures', async (t) => {

@@ -64,7 +64,7 @@ export function LatencySparkline(props: {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-[13px]">
         <span className="font-medium text-[#EDEDEF]">
           24-hour latency (p95)
         </span>

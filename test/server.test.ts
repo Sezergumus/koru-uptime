@@ -379,7 +379,7 @@ test('koru status does not import SQLite or Express', async (t) => {
     }
     res.end(
       JSON.stringify({
-        version: '0.1.0',
+        version: '0.1.1',
         schemaVersion: 4,
         rssMb: 42.1,
       }),

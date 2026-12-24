@@ -28,7 +28,7 @@ export function LoginPage() {
   return (
     <div className="koru-login monitor-pane bg-[#0A0B0D] text-[#EDEDEF]">
       <div className="overview-hero" data-state="idle">
-        <KoruSpiral rows={[]} state="idle" today={0} />
+        <KoruSpiral rows={[]} state="idle" today={0} opensStill />
         <div className="koru-login-form space-y-6">
           <div>
             <h1 className="text-[40px] leading-tight font-medium tracking-[-0.04em]">

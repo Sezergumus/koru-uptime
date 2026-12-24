@@ -38,7 +38,7 @@ export function AppShell(props: { readonly children: ReactNode }) {
     incidents,
     telemetry,
     selectedProjectFilter,
-    liveStreamEnabled,
+    connectionLost,
     lastProbeTicker,
     isCommandPaletteOpen,
     isShortcutsOpen,
@@ -285,15 +285,15 @@ export function AppShell(props: { readonly children: ReactNode }) {
             <span className="text-[15px] font-semibold tracking-tight text-[#EDEDEF]">
               {KORU_BRAND.name}
             </span>
-            {liveStreamEnabled ? (
+            {connectionLost ? null : (
               <span
-                title="Live SSE stream connected"
+                title="Live updates connected"
                 className="flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-radar-pulse"
               />
-            ) : null}
+            )}
           </div>
           <span className="font-mono-tabular text-[11.5px] text-[#7A8089]">
-            v0.1.0
+            v0.1.1
           </span>
         </div>
 

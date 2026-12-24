@@ -151,18 +151,18 @@ export function PublicStatusPage() {
               key={projectName}
               className="rounded-[6px] border border-white/[0.06] bg-[#0F1012] overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3">
-                <div className="flex items-center gap-2">
-                  <FolderGit2 className="h-3.5 w-3.5 text-[#8A8F98]" />
-                  <h2 className="text-[14px] font-medium text-[#EDEDEF]">
+              <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-[#8A8F98]" />
+                  <h2 className="truncate text-[14px] font-medium text-[#EDEDEF]">
                     {projectName}
                   </h2>
-                  <span className="rounded-full bg-white/[0.04] px-2 py-0.5 font-mono-tabular text-[11px] text-[#62666D]">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-white/[0.04] px-2 py-0.5 font-mono-tabular text-[11px] text-[#62666D]">
                     {projectList.length}{' '}
                     {projectList.length === 1 ? 'path' : 'paths'}
                   </span>
                 </div>
-                <span className="text-[12.5px] text-[#62666D]">
+                <span className="shrink-0 text-[12.5px] text-[#62666D] max-sm:hidden">
                   90-day availability
                 </span>
               </div>
@@ -170,17 +170,22 @@ export function PublicStatusPage() {
               <div className="divide-y divide-white/[0.06]">
                 {projectList.map((m) => (
                   <div key={m.key} className="px-5 py-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <StatusDot state={m.state} pulse={m.state === 'DOWN'} />
-                        <span className="text-[14px] font-medium text-[#EDEDEF]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="flex h-5 shrink-0 items-center">
+                          <StatusDot
+                            state={m.state}
+                            pulse={m.state === 'DOWN'}
+                          />
+                        </span>
+                        <span className="min-w-0 text-[14px] leading-5 font-medium text-[#EDEDEF] [overflow-wrap:anywhere]">
                           {m.name}
                         </span>
-                        <span className="font-mono-tabular text-[11px] text-[#62666D]">
+                        <span className="shrink-0 font-mono-tabular text-[11px] leading-5 text-[#62666D]">
                           {m.protocol === 'HEARTBEAT' ? 'CRON' : m.protocol}
                         </span>
                       </div>
-                      <span className="font-mono-tabular text-[13px] text-[#8A8F98]">
+                      <span className="shrink-0 font-mono-tabular text-[13px] leading-5 text-[#8A8F98]">
                         {formatUptimePct(m.ninetyDayUptimePct)}
                       </span>
                     </div>
@@ -232,15 +237,17 @@ export function PublicStatusPage() {
               return (
                 <div
                   key={inc.id}
-                  className="flex items-center justify-between px-5 py-3.5 text-[13.5px]"
+                  className="flex items-start justify-between gap-3 px-5 py-3.5 text-[13.5px]"
                 >
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-2.5">
-                      <StatusDot
-                        state={isOpen ? 'DOWN' : 'UP'}
-                        pulse={isOpen}
-                      />
-                      <span className="font-medium text-[#EDEDEF]">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex h-5 shrink-0 items-center">
+                        <StatusDot
+                          state={isOpen ? 'DOWN' : 'UP'}
+                          pulse={isOpen}
+                        />
+                      </span>
+                      <span className="leading-5 font-medium text-[#EDEDEF] [overflow-wrap:anywhere]">
                         {inc.monitorName}
                       </span>
                     </div>
@@ -248,7 +255,7 @@ export function PublicStatusPage() {
                       {inc.publicNote}
                     </p>
                   </div>
-                  <span className="font-mono-tabular text-[13px] text-[#8A8F98]">
+                  <span className="shrink-0 font-mono-tabular text-[13px] leading-5 text-[#8A8F98]">
                     {formatDurationSeconds(duration)}
                   </span>
                 </div>

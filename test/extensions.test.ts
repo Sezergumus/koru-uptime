@@ -532,6 +532,48 @@ monitors:
     );
     assert.equal(createdChannel.status, 201);
 
+    // Attaching adds the channel to dashboard monitors and leaves koru.yml monitors alone.
+    const uiMonitor = await httpsJson(
+      'POST',
+      '/api/monitors',
+      {
+        key: 'ui-probe',
+        name: 'UI Probe',
+        config: { type: 'TCP', host: '127.0.0.1', port: 1, timeoutMs: 1000 },
+        intervalSeconds: 3600,
+      },
+      authHeaders,
+    );
+    assert.equal(uiMonitor.status, 201);
+    const attach = (key: string, headers: Record<string, string>) =>
+      httpsJson('POST', `/api/channels/${key}/attach`, undefined, headers);
+    assert.equal((await attach('ui-tg', { origin: readyUrl })).status, 401);
+    assert.equal((await attach('missing', authHeaders)).status, 404);
+    const attached = await attach('ui-tg', authHeaders);
+    assert.equal(attached.status, 200);
+    assert.deepEqual(
+      (attached.json.monitors as { key: string; channels: string[] }[]).map(
+        (m) => [m.key, m.channels],
+      ),
+      [['ui-probe', ['ui-tg']]],
+    );
+    assert.deepEqual((await attach('ui-tg', authHeaders)).json.monitors, []);
+
+    const resolved = await httpsJson(
+      'POST',
+      '/api/resolve-address',
+      { url: 'http://127.0.0.1:1/' },
+      authHeaders,
+    );
+    assert.deepEqual(resolved.json, { url: 'http://127.0.0.1:1/' });
+    const refused = await httpsJson(
+      'POST',
+      '/api/resolve-address',
+      { url: 'file:///etc/passwd' },
+      authHeaders,
+    );
+    assert.equal(refused.status, 400);
+
     // Update channel name via PATCH.
     const patchedChannel = await httpsJson(
       'PATCH',

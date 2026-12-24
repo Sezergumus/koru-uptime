@@ -20,7 +20,7 @@ test('CLI help and version work without network or database', async () => {
   assert.equal(help.stderr, '');
   const version = await cli(['--version']);
   assert.equal(version.code, 0);
-  assert.equal(version.stdout.trim(), '0.1.0');
+  assert.equal(version.stdout.trim(), '0.1.1');
 });
 
 test('CLI HTTP JSON output is one safe result with correct success exit', async (t) => {

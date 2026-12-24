@@ -62,11 +62,11 @@ export function IncidentTimeline(props: {
   ];
 
   return (
-    <div className="border-b border-white/[0.06] bg-[#0A0B0D] px-6 py-3.5 space-y-2.5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Clock className="h-3.5 w-3.5 text-[#8A8F98]" />
-          <span className="text-[12px] font-semibold text-[#EDEDEF]">
+    <div className="border-b border-white/[0.06] bg-[#0A0B0D] px-6 py-3.5 space-y-2.5 max-sm:px-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap text-[12px] font-semibold text-[#EDEDEF]">
+            <Clock className="h-3.5 w-3.5 text-[#8A8F98]" />
             7-Day Incident Cascade Timeline
           </span>
           {overlappingPairs > 0 ? (
@@ -77,7 +77,7 @@ export function IncidentTimeline(props: {
           ) : null}
         </div>
 
-        <span className="text-[11px] text-[#7A8089]">
+        <span className="min-w-0 truncate text-[11px] text-[#7A8089] max-sm:hidden">
           Click any bar to inspect root cause
         </span>
       </div>
@@ -90,10 +90,20 @@ export function IncidentTimeline(props: {
             <div
               key={tick.label}
               style={{ left: `${tick.pct}%` }}
-              className="absolute top-0 bottom-0 -translate-x-1/2 flex flex-col items-center"
+              className={`absolute top-0 bottom-0 flex flex-col ${
+                tick.pct === 0
+                  ? 'items-start'
+                  : tick.pct === 100
+                    ? '-translate-x-full items-end'
+                    : '-translate-x-1/2 items-center'
+              }`}
             >
               <div className="h-full w-px border-l border-dashed border-white/[0.05]" />
-              <span className="text-micro mt-1 text-[10px] font-mono-tabular text-[#7A8089]">
+              <span
+                className={`text-micro mt-1 whitespace-nowrap text-[10px] font-mono-tabular text-[#7A8089] ${
+                  tick.pct > 80 && tick.pct < 100 ? 'max-sm:hidden' : ''
+                }`}
+              >
                 {tick.label}
               </span>
             </div>

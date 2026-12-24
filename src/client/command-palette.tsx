@@ -3,7 +3,6 @@ import {
   Activity,
   AlertTriangle,
   Copy,
-  Database,
   FolderGit2,
   Globe,
   LayoutDashboard,
@@ -11,11 +10,9 @@ import {
   Pause,
   Play,
   Plus,
-  Radio,
   Search,
   Settings,
   Wrench,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -39,8 +36,6 @@ export function CommandPalette() {
     monitors,
     selectedMonitor,
     isCommandPaletteOpen,
-    liveStreamEnabled,
-    demoMode,
     setCommandPaletteOpen,
     setSelectedMonitorKey,
     setSelectedProjectFilter,
@@ -48,13 +43,6 @@ export function CommandPalette() {
     runCheckNow,
     togglePauseMonitor,
     toggleMaintenanceMonitor,
-    simulateOutageTransition,
-    setDatasetPreset,
-    backendMode,
-    simulateRecovery,
-    simulateOutage,
-    setLiveStreamEnabled,
-    setDemoMode,
   } = useMonitorStore();
 
   const navigate = useNavigate();
@@ -133,19 +121,6 @@ export function CommandPalette() {
           },
         },
         {
-          id: `act-sim-${selectedMonitor.key}`,
-          section: `Selected Monitor · ${selectedMonitor.name}`,
-          label:
-            selectedMonitor.health === 'DOWN'
-              ? `Simulate recovery (DOWN → UP) for ${selectedMonitor.name}`
-              : `Simulate confirmed outage (UP → DOWN) for ${selectedMonitor.name}`,
-          icon: Zap,
-          onSelect: () => {
-            simulateOutageTransition(selectedMonitor.key);
-            setCommandPaletteOpen(false);
-          },
-        },
-        {
           id: `act-copy-yaml-${selectedMonitor.key}`,
           section: `Selected Monitor · ${selectedMonitor.name}`,
           label: `Copy koru.yml snippet for ${selectedMonitor.name}`,
@@ -164,7 +139,7 @@ export function CommandPalette() {
       {
         id: 'nav-new-monitor',
         section: 'Actions & Navigation',
-        label: 'Create new UI-owned monitor',
+        label: 'New monitor',
         shortcut: 'N',
         icon: Plus,
         onSelect: () => {
@@ -197,7 +172,7 @@ export function CommandPalette() {
       {
         id: 'nav-monitors',
         section: 'Actions & Navigation',
-        label: 'Go to All Monitors',
+        label: 'Go to Monitors',
         shortcut: 'G M',
         icon: Activity,
         onSelect: () => {
@@ -220,7 +195,7 @@ export function CommandPalette() {
       {
         id: 'nav-settings',
         section: 'Actions & Navigation',
-        label: 'Go to Settings & Engine Telemetry',
+        label: 'Go to Settings',
         shortcut: 'G S',
         icon: Settings,
         onSelect: () => {
@@ -231,7 +206,7 @@ export function CommandPalette() {
       {
         id: 'nav-public-status',
         section: 'Actions & Navigation',
-        label: 'Go to Sanitized Public /status Page',
+        label: 'Go to Status page',
         shortcut: 'G P',
         icon: Globe,
         onSelect: () => {
@@ -256,92 +231,6 @@ export function CommandPalette() {
         },
       });
     }
-
-    list.push(
-      {
-        id: 'env-toggle-sse',
-        section: 'Simulation & Datasets',
-        label: liveStreamEnabled
-          ? 'Pause simulated SSE check stream'
-          : 'Resume simulated SSE check stream',
-        icon: Radio,
-        onSelect: () => {
-          setLiveStreamEnabled(!liveStreamEnabled);
-          setCommandPaletteOpen(false);
-        },
-      },
-      {
-        id: 'env-toggle-demo',
-        section: 'Simulation & Datasets',
-        label: demoMode
-          ? 'Disable DEMO_MODE (restore mutations)'
-          : 'Enable DEMO_MODE (reject mutations with 403)',
-        icon: Database,
-        onSelect: () => {
-          setDemoMode(!demoMode);
-          setCommandPaletteOpen(false);
-        },
-      },
-      ...(backendMode === 'preview'
-        ? [
-            {
-              id: 'env-simulate-recovery',
-              section: 'Simulation & Datasets',
-              label: 'Simulate recovery of every monitor',
-              icon: Database,
-              onSelect: () => {
-                simulateRecovery();
-                navigate('/');
-                setCommandPaletteOpen(false);
-              },
-            },
-            {
-              id: 'env-simulate-outage',
-              section: 'Simulation & Datasets',
-              label: 'Simulate outage (restore sample issues)',
-              icon: Database,
-              onSelect: () => {
-                simulateOutage();
-                navigate('/');
-                setCommandPaletteOpen(false);
-              },
-            },
-          ]
-        : []),
-      {
-        id: 'env-preset-default',
-        section: 'Simulation & Datasets',
-        label: 'Load Default Dataset (18 monitors)',
-        icon: Database,
-        onSelect: () => {
-          setDatasetPreset('default');
-          navigate('/monitors');
-          setCommandPaletteOpen(false);
-        },
-      },
-      {
-        id: 'env-preset-220',
-        section: 'Simulation & Datasets',
-        label: 'Load Scale Dataset (220 monitors · 90d history)',
-        icon: Database,
-        onSelect: () => {
-          setDatasetPreset('scale-220');
-          navigate('/monitors');
-          setCommandPaletteOpen(false);
-        },
-      },
-      {
-        id: 'env-preset-empty',
-        section: 'Simulation & Datasets',
-        label: 'Preview First-Run Empty State',
-        icon: Database,
-        onSelect: () => {
-          setDatasetPreset('empty');
-          navigate('/monitors');
-          setCommandPaletteOpen(false);
-        },
-      },
-    );
 
     for (const m of monitors.slice(0, 40)) {
       list.push({
@@ -369,9 +258,6 @@ export function CommandPalette() {
         .includes(q),
     );
   }, [
-    backendMode,
-    demoMode,
-    liveStreamEnabled,
     monitors,
     navigate,
     openNewMonitorForm,
@@ -380,14 +266,8 @@ export function CommandPalette() {
     runCheckNow,
     selectedMonitor,
     setCommandPaletteOpen,
-    setDatasetPreset,
-    setDemoMode,
-    setLiveStreamEnabled,
     setSelectedProjectFilter,
     setSelectedMonitorKey,
-    simulateOutage,
-    simulateOutageTransition,
-    simulateRecovery,
     toggleMaintenanceMonitor,
     togglePauseMonitor,
   ]);

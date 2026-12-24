@@ -61,7 +61,7 @@ docker run -d --name koru --restart unless-stopped \
   -p 3000:3000 -v koru_data:/data \
   -e KORU_SECRET_KEY="$(openssl rand -base64 32)" \
   -e KORU_ADMIN_PASSWORD="choose-a-password" \
-  ghcr.io/sezergumus/koru-uptime:0.1.0
+  ghcr.io/sezergumus/koru-uptime:0.1.1
 ```
 
 Sign in as `admin`. Keep the secret key: Koru needs the same one to read its stored secrets if you recreate the container. For Docker Compose, use [`docker-compose.yml`](docker-compose.yml) with a `.env` file.

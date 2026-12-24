@@ -1,6 +1,7 @@
 // Renders Settings for storage status, notification channel management, and koru.yml export.
 import { Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { CopyButton } from './copy-button.tsx';
 import { CustomSelect, type SelectOption } from './custom-select.tsx';
 import { formatRelativeTime, toFullKoruYaml } from './formatters.ts';
@@ -27,11 +28,26 @@ export function SettingsPage() {
     telemetry,
     nowEpoch,
     triggerTestNotification,
+    attachChannel,
     createChannel,
     deleteChannel,
   } = useMonitorStore();
 
-  const [showAddChannel, setShowAddChannel] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isAdding =
+    (location.state as { addChannel?: boolean } | null)?.addChannel === true;
+  const [showAddChannel, setShowAddChannel] = useState(isAdding);
+  const channelsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isAdding) return;
+    channelsRef.current?.scrollIntoView({ block: 'start' });
+    channelsRef.current?.querySelector('input')?.focus();
+    // The request is used once, so a reload does not open the form again.
+    navigate('.', { replace: true, state: null });
+  }, [isAdding, navigate]);
+  const uiMonitorCount = monitors.filter((m) => m.source === 'ui').length;
+  const [useForAll, setUseForAll] = useState(true);
   const [chKey, setChKey] = useState('ops-telegram');
   const [chName, setChName] = useState('Ops Telegram');
   const [chType, setChType] = useState<NotificationChannel['type']>('TELEGRAM');
@@ -103,6 +119,7 @@ export function SettingsPage() {
         setChError(outcome.error ?? 'Unable to create channel.');
         return;
       }
+      if (useForAll && uiMonitorCount > 0) await attachChannel(chKey.trim());
       setShowAddChannel(false);
       setChUrl('');
       setChSecret('');
@@ -172,7 +189,7 @@ export function SettingsPage() {
         </section>
 
         {/* Notification Channels */}
-        <section className="space-y-3">
+        <section ref={channelsRef} className="scroll-mt-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-medium text-[#EDEDEF]">
               Notification Channels
@@ -357,6 +374,19 @@ export function SettingsPage() {
                 </div>
               ) : null}
 
+              {uiMonitorCount > 0 ? (
+                <label className="flex w-fit cursor-pointer items-center gap-2.5 text-[13px] text-[#EDEDEF]">
+                  <input
+                    type="checkbox"
+                    checked={useForAll}
+                    onChange={(e) => setUseForAll(e.target.checked)}
+                    className="h-4 w-4 accent-[#EDEDEF]"
+                  />
+                  Send alerts from all monitors added in the dashboard (
+                  {uiMonitorCount})
+                </label>
+              ) : null}
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -395,22 +425,24 @@ export function SettingsPage() {
                   key={ch.id}
                   className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <StatusDot state={ch.enabled ? 'UP' : 'PAUSED'} />
-                      <span className="text-[14px] font-medium text-[#EDEDEF]">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex h-5 shrink-0 items-center">
+                        <StatusDot state={ch.enabled ? 'UP' : 'PAUSED'} />
+                      </span>
+                      <span className="text-[14px] leading-5 font-medium text-[#EDEDEF]">
                         {ch.name}
                       </span>
-                      <span className="font-mono-tabular text-[12px] text-[#62666D]">
+                      <span className="font-mono-tabular text-[12px] leading-5 text-[#62666D]">
                         {ch.type}
                       </span>
                       {ch.source === 'yaml' ? (
-                        <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10.5px] text-[#7A8089]">
+                        <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.05] px-1.5 py-0.5 font-mono-tabular text-[10.5px] text-[#7A8089]">
                           koru.yml
                         </span>
                       ) : null}
                     </div>
-                    <div className="font-mono-tabular text-[12.5px] text-[#8A8F98]">
+                    <div className="font-mono-tabular text-[12.5px] text-[#8A8F98] [overflow-wrap:anywhere]">
                       {ch.endpointOrRecipient}
                     </div>
                   </div>
@@ -483,7 +515,7 @@ export function SettingsPage() {
                     <CustomSelect
                       ariaLabel="Badge monitor"
                       size="sm"
-                      className="w-[280px]"
+                      className="w-[280px] max-w-full"
                       value={badgeMonitor.key}
                       options={published.map((m) => ({
                         value: m.key,
@@ -514,7 +546,7 @@ export function SettingsPage() {
 
         {/* Export koru.yml */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[14px] font-medium text-[#EDEDEF]">
                 Configuration (koru.yml)

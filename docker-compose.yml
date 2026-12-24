@@ -4,7 +4,7 @@
 #   docker compose up -d           # add --build to build from this checkout
 services:
   koru:
-    image: ghcr.io/sezergumus/koru-uptime:0.1.0
+    image: ghcr.io/sezergumus/koru-uptime:0.1.1
     build: .
     container_name: koru-uptime
     restart: unless-stopped

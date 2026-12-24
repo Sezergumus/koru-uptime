@@ -220,5 +220,3 @@ export type PublicStatusSnapshot = {
   readonly monitors: readonly PublicMonitorSummary[];
   readonly incidents: readonly PublicIncidentSummary[];
 };
-
-export type DatasetPreset = 'default' | 'scale-220' | 'empty' | 'loading';

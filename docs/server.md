@@ -42,6 +42,8 @@ Phase 2 and Phase 3 introduce encrypted secret storage, durable notification del
   - `SLACK` & `DISCORD`: JSON webhook POSTs formatted cleanly for Slack (`text`/`attachments`) and Discord (`embeds`), with webhook URLs encrypted via `KORU_SECRET_KEY`.
 - Failures retry with capped exponential backoff up to 10 attempts before transitioning to `FAILED`; error messages are sanitized.
 - UI-managed channels support full runtime CRUD via `POST /api/channels`, `PATCH /api/channels/:key`, and `DELETE /api/channels/:key` (`409 Conflict` when YAML-owned), and archived UI monitor history can be permanently purged via `DELETE /api/monitors/:key/history`.
+- `POST /api/channels/:key/attach` adds a channel to every dashboard monitor and returns the changed monitors. Monitors from `koru.yml` keep the channels listed in the file. A channel sends nothing until a monitor uses it.
+- `POST /api/resolve-address` accepts `{ "url": "https://example.com" }` and returns the address to check, because checks never follow redirects. It follows up to five redirects within five seconds, and only on the same site (a leading `www.` is ignored). If a redirect leaves the site or changes the query, the original address is returned.
 
 ## Heartbeat Monitors
 
