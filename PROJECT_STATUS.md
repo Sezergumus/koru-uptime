@@ -6,6 +6,7 @@ Last updated: 2026-12-24.
 
 - Completed Phase 1 (Steps 0-6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
 - Latest verification is recorded below: 206 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
+- Released `v0.1.1` (2026-12-24): `koru-uptime@0.1.1` on npm, `ghcr.io/sezergumus/koru-uptime:0.1.1` for amd64 and arm64, and a GitHub release. CI passed on the release commit `c86b69d` on Windows and Linux with Node 24 and 26. The npm package was started from the registry on Windows and the amd64 image was run locally.
 - Released `v0.1.0` (2026-12-24): `koru-uptime@0.1.0` on npm and `ghcr.io/sezergumus/koru-uptime:0.1.0` for amd64 and arm64. CI passed on the tagged commit on Windows and Linux with Node 24 and 26.
 
 ## Working agreement
@@ -146,9 +147,11 @@ Last updated: 2026-12-24.
   - npm package: added repository metadata, excluded the website build, and made `koru init` print the `npx` command when it runs through npx. The `private` flag was removed for the release.
   - Docker: the entrypoint clears a lock left by the same container after a crash or power loss (`scripts/docker-release-lock.mjs`, `docs/storage.md`); application files are owned by root. `.github/workflows/release.yml` publishes amd64 and arm64 images to GHCR on version tags.
 
-- First-run work for `v0.1.1` (2026-12-24, on `feat/first-run`, not committed or released): an address box on the empty Overview, a dismissible notification reminder, `POST /api/channels/:key/attach`, `POST /api/resolve-address`, and a New monitor form that opens blank with every enabled non-console channel selected. Before this, a channel added in the dashboard notified nobody until each monitor was edited.
+- First-run work for `v0.1.1` (2026-12-24, released): an address box on the empty Overview, a dismissible notification reminder, `POST /api/channels/:key/attach`, `POST /api/resolve-address`, and a New monitor form that opens blank with every enabled non-console channel selected. Before this, a channel added in the dashboard notified nobody until each monitor was edited.
 
-- Layout pass (2026-12-24, same branch): notification dots line up with the first line of text, narrow phones no longer overlap or clip content in Incidents, Compare, Settings, the status page, the shortcuts dialog, and the monitor form, and the sign-in mark appears without an opening animation. The status dot now also lights the background behind the koru, in the color of the current state. Every page and main panel was measured in headless Chrome at widths from 320 to 1920 px; no physical phone was used.
+- Layout pass (2026-12-24, released in `v0.1.1`): notification dots line up with the first line of text, narrow phones no longer overlap or clip content in Incidents, Compare, Settings, the status page, the shortcuts dialog, and the monitor form, and the sign-in mark appears without an opening animation. The status dot now also lights the background behind the koru, in the color of the current state. Every page and main panel was measured in headless Chrome at widths from 320 to 1920 px; no physical phone was used.
+
+- README rewrite (2026-12-24, after `v0.1.1`, no new version): new hero, animated outage demo, and product pictures in `docs/assets/readme-*.webp`, with shorter plain-language sections. Checked with GitHub's own Markdown rendering in headless Chrome (dark and light at 960 px, dark at 390 px), working links, and `koru validate` on the YAML example. The npm page keeps the old README until the next published version, and it loads `docs/assets/koru-banner-*.svg` from `main`, so keep those files until then.
 
 - Removed developer tools from the dashboard (2026-12-24, same branch): simulated outages and recoveries, sample datasets, the DEMO_MODE and stream switches, and the CLI console that printed invented results. The CLI tab now shows the real `koru check` command.
 
@@ -201,13 +204,10 @@ Historical checks from the 2026-11-17 website/copy checkpoint (not rerun in full
 
 Historical, not rerun on their own: earlier Phase 1 checkpoints recorded 179/8, 178/8, 173/8, 135/6, and 103/4 tests. The remote GitHub Actions matrix has not run.
 
-## Next milestone: Owner release review & deployment
+## Next milestone: choose the scope of the next release
 
-- Owner review of the first-run work on `feat/first-run`, then commit, push, and release `v0.1.1` when approved.
-
-- Resolve header/footer GitHub destination availability: links still use `github.com/Sezergumus/koru-uptime` pending the owner's decision; no push or remote availability claim was made during the redesign.
-- Confirm `MIT` licensing across `LICENSE`, `package.json`, `README.md`, `website/app.tsx`, and `koru_architecture_and_project_documentation.md` before publishing.
-- Review and commit local changes (`git status`), confirm git author email, and push/tag a release when ready.
+- The owner chooses what comes after `v0.1.1`.
+- Not yet verified: delivery to real Telegram, Slack, Discord, and SMTP accounts, a physical phone, macOS, and a real ARM device.
 
 ## Current limits and local notes
 

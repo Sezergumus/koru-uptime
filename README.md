@@ -1,60 +1,39 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/koru-banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/koru-banner-light.svg" />
-    <img alt="Koru: Quiet until something breaks." src="docs/assets/koru-banner-light.svg" width="100%" />
-  </picture>
+  <a href="https://sezergumus.github.io/koru-uptime/">
+    <img alt="Koru. Quiet until something breaks. Self-hosted uptime monitoring for sites, servers, certificates, and cron jobs." src="docs/assets/readme-hero.webp" width="100%" />
+  </a>
 </p>
 
 <p align="center">
-  <strong>Quiet until something breaks.</strong><br />
-  Developer-focused, self-hosted uptime and health monitoring engine: single Node.js process, embedded SQLite, headless-first CLI, and a calm web workspace.
+  <a href="https://www.npmjs.com/package/koru-uptime"><img alt="npm version" src="https://img.shields.io/npm/v/koru-uptime?style=flat-square&labelColor=08090a&color=10b981" /></a>
+  <a href="https://github.com/Sezergumus/koru-uptime/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Sezergumus/koru-uptime/ci.yml?branch=main&style=flat-square&label=CI&labelColor=08090a" /></a>
+  <a href="https://github.com/Sezergumus/koru-uptime/pkgs/container/koru-uptime"><img alt="Docker image for amd64 and arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-10b981?style=flat-square&labelColor=08090a" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square&labelColor=08090a" /></a>
 </p>
 
 <p align="center">
-  <code>Node.js &gt;=24</code> · <code>TypeScript 5.9</code> · <code>SQLite WAL</code> · <code>pnpm 12.6</code> · <code>MIT</code>
-</p>
-
-<p align="center">
-  <a href="#quick-start">Quick Start</a> ·
-  <a href="#why-koru">Why Koru</a> ·
+  <a href="https://sezergumus.github.io/koru-uptime/"><strong>Website and live demo</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#a-look-inside">Screenshots</a> ·
+  <a href="#configure-it-in-yaml">YAML</a> ·
   <a href="#commands">Commands</a> ·
-  <a href="#yaml-configuration">Configuration</a> ·
-  <a href="#probe-contracts">Probes</a> ·
-  <a href="#project-status">Roadmap</a>
+  <a href="#documentation">Docs</a>
 </p>
 
----
+Koru checks your services from your own machine and messages you when one is really down. It runs as a single Node.js process with SQLite built in, so there is no separate database to set up. In [our benchmark](docs/performance.md), it used about 93 MB of memory with 200 monitors.
 
-## Why Koru
+## Quick start
 
-Most monitoring tools are loud, heavy, or built around executive NOC dashboards. Koru is built for engineers who want reliable outage confirmation, minimal resource overhead, and a clean workflow across both terminal and browser.
-
-| Principle                      | How Koru implements it                                                                                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Headless-first CLI**         | Database-free `koru check` and `koru validate`, `koru run` for headless monitoring, plus `koru serve --headless` and `koru status`.                                       |
-| **Single-process engine**      | One monotonic min-heap scheduler loop with bounded concurrency, jitter, overdue coalescing, and embedded `better-sqlite3` in WAL mode.                                    |
-| **Anti-flapping confirmation** | Bounded failure (`3`) and recovery (`2`) streaks confirm real outages before opening incidents; signal cancellations never trigger false alerts.                          |
-| **Honest uptime & latency**    | Time-weighted availability excluding unknown/paused/maintenance gaps, exact nearest-rank hourly `p95`, and sparse 1 ms mergeable histograms (never averaged percentiles). |
-| **Sanitized by default**       | Target URLs, URL queries, response bodies, DNS answers, and raw network errors stay out of JSON diagnostics and public status payloads.                                   |
-| **Calm web UI**                | Obsidian-dark React interface (`src/client/`) hydrated by `koru serve` via REST + live SSE, with `Cmd/Ctrl+K` palette, `J/K` navigation, and public `/status`.            |
-
----
-
-## Quick Start
-
-### Run with npx
-
-Requires **Node.js >= 24**. Run it in an empty directory:
+**With npx.** You need Node.js 24 or later. Run this in an empty directory:
 
 ```sh
 npx koru-uptime init
 npx koru-uptime serve
 ```
 
-`init` asks for an admin password and creates `.env`, `koru.yml`, and `data`. Then open http://127.0.0.1:3000.
+`init` asks for an admin password. Then open http://127.0.0.1:3000, sign in as `admin`, and type the address you want to watch.
 
-### Run with Docker
+**With Docker:**
 
 ```sh
 docker run -d --name koru --restart unless-stopped \
@@ -64,149 +43,137 @@ docker run -d --name koru --restart unless-stopped \
   ghcr.io/sezergumus/koru-uptime:0.1.1
 ```
 
-Sign in as `admin`. Keep the secret key: Koru needs the same one to read its stored secrets if you recreate the container. For Docker Compose, use [`docker-compose.yml`](docker-compose.yml) with a `.env` file.
+Keep the secret key. If you recreate the container, Koru needs the same key to read its stored secrets. To see the generated key, run `docker exec koru printenv KORU_SECRET_KEY`. For Docker Compose, use [`docker-compose.yml`](docker-compose.yml) with a `.env` file.
 
-## Run from Source
+## One outage, one message
 
-### 1. Install dependencies
+<p align="center">
+  <a href="https://sezergumus.github.io/koru-uptime/#how-it-works">
+    <img alt="Animation: a sample service fails, Koru confirms it and turns red, then the service recovers and Koru turns green again." src="docs/assets/readme-outage.webp" width="100%" />
+  </a>
+</p>
 
-Requires **Node.js >= 24** and **pnpm 12.6.0** (pinned in [`package.json`](package.json)).
+<p align="center"><a href="https://sezergumus.github.io/koru-uptime/#how-it-works">Break the sample service yourself on the website.</a></p>
 
-```sh
-pnpm install --frozen-lockfile
-```
+A single failed check does not wake you up. By default, Koru opens an incident after three failures in a row, sends one message to each channel you chose, and closes the incident after two good checks. You get one more message when the service is back. You can change both numbers for each monitor.
 
-> **Windows PowerShell:** Use `pnpm.cmd` instead of `pnpm` if execution policy blocks `pnpm.ps1`. No policy change is required.
->
-> **Native SQLite note:** `better-sqlite3` builds from source when prebuilt binaries are unavailable, which requires Python and C++ build tools. Dependency build scripts are restricted to the pinned `better-sqlite3` version in [`pnpm-workspace.yaml`](pnpm-workspace.yaml).
+## What it watches
 
-### 2. Run one-shot checks (no database)
+| Monitor       | What Koru checks                                                                      |
+| ------------- | ------------------------------------------------------------------------------------- |
+| **HTTP**      | A site or API answers with the status you expect and, if you like, contains some text |
+| **TCP**       | A port accepts connections, such as a database or a mail server                       |
+| **DNS**       | A name resolves and, if you like, to the address you expect                           |
+| **SSL**       | A certificate is valid, with a warning before it expires                              |
+| **Heartbeat** | A cron job or backup reported in on time                                              |
 
-```sh
-pnpm check http://127.0.0.1:8080/health --json
-pnpm check tcp://127.0.0.1:5432 --timeout 3000
-pnpm check dns://example.com --record A
-pnpm check ssl://example.com:443 --warn-days 14
-```
+Koru can send alerts through **Telegram, Slack, Discord, email, and webhooks**.
 
-Example `--json` output:
+## A look inside
 
-```json
-{
-  "status": "UP",
-  "statusCode": 200,
-  "checkedAt": 1794000000,
-  "latencyMs": 12.34
-}
-```
+The pictures use sample data.
 
-### 3. Initialize and serve (local or zero-config)
+**Overview.** Every line in the koru is a monitor, curling from 90 days ago to now. The dot shows how things are right now.
 
-```sh
-pnpm build
-node dist/cli/index.js init
-node dist/cli/index.js serve
-```
+<img alt="The Overview page during an outage, with a red koru, the failing service, and the items that need attention." src="docs/assets/readme-overview.webp" width="100%" />
 
-`koru init` generates a 32-byte `KORU_SECRET_KEY` in `.env` (automatically loaded by Koru), writes a starter `koru.yml`, and sets up the local `admin` user in `./data`. You can also start `koru serve` without `--config` (zero-config UI mode) if no `koru.yml` is present, or run with Docker Compose:
+<table>
+  <tr>
+    <td width="50%"><img alt="The monitor list, grouped by project, with uptime and latency for each monitor." src="docs/assets/readme-monitors.webp" /></td>
+    <td width="50%"><img alt="The details of one monitor, with daily availability, latency, and recent checks." src="docs/assets/readme-inspector.webp" /></td>
+  </tr>
+  <tr>
+    <td><strong>Monitors.</strong> Grouped by project. Filter, sort, compare, and work from the keyboard.</td>
+    <td><strong>Details.</strong> Daily availability, response times, the error budget, and recent checks.</td>
+  </tr>
+</table>
 
-```sh
-cp .env.example .env
-# Set KORU_SECRET_KEY and KORU_ADMIN_PASSWORD in .env, or run init above first
-docker compose up -d --build
-```
+**Public status page.** Share `/status` with your users. It shows only the monitors you publish and never their addresses or raw errors.
 
-Or run headless without the HTTP server (`koru run`) or without the SPA (`koru serve --headless`):
+<img alt="The public status page during an outage, with the koru and a 90-day history for each published service." src="docs/assets/readme-public-status.webp" width="100%" />
 
-```sh
-node dist/cli/index.js validate --config koru.example.yml
-node dist/cli/index.js run --config koru.example.yml --data-dir ./data
-node dist/cli/index.js serve --headless --config koru.example.yml --data-dir ./data
-```
+## Configure it in YAML
 
-### 4. Preview the web UI standalone (mock datasets)
-
-```sh
-pnpm dev:client
-```
-
-> When served by `koru serve`, the web UI connects directly to the authenticated REST + SSE API (`/api/workspace`, `/api/events`) and the public `/status` stream (`/api/public/status`, `/api/public/events`). Standalone `pnpm dev:client` falls back to deterministic in-memory mock datasets.
-
----
-
-## Commands
-
-| Command                                  | Behavior                                                              | HTTP listener | Database        | Status    |
-| ---------------------------------------- | --------------------------------------------------------------------- | ------------- | --------------- | --------- |
-| `koru init [--dir <dir>]`                | Scaffold starter `koru.yml`, `.env` secret key, and admin user        | No            | Exclusive owner | Available |
-| `koru check <target> [options]`          | One isolated probe, human or `--json` output                          | No            | No              | Available |
-| `koru validate --config <file>`          | Validate YAML schema and target rules without probing or writing      | No            | No              | Available |
-| `koru run --config <file>`               | Sync YAML-owned monitors into `--data-dir` and run continuously       | No            | Exclusive owner | Available |
-| `koru setup [--data-dir <dir>]`          | Configure or reset local admin credentials (`scrypt`, `--if-missing`) | No            | Exclusive owner | Available |
-| `koru serve [--config <file>]`           | Engine, authenticated API, public `/status`, UI (zero-config ok)      | Yes           | Exclusive owner | Available |
-| `koru serve --headless --config <file>`  | HTTP API, heartbeats, and `/status` without the SPA                   | Yes           | Exclusive owner | Available |
-| `koru status`                            | Query sanitized engine state from the management API                  | No            | API client      | Available |
-| `koru backup --out <file>`               | Write a safe online SQLite backup snapshot while WAL is active        | No            | Offline / local | Available |
-| `koru unlock --confirm`                  | Remove a stale crash `engine.lock` cleanly after verifying PID        | No            | Offline / local | Available |
-| `koru rotate-key`                        | Re-encrypt stored secrets from old to new `KORU_SECRET_KEY`           | No            | Offline / local | Available |
-| `koru purge-history --key <k> --confirm` | Permanently delete an archived monitor and all check/incident history | No            | Offline / local | Available |
-
----
-
-## YAML Configuration
-
-Koru uses a strict, versioned `koru.yml` schema (`version: 1`) with atomic, idempotent sync into SQLite on `koru run` startup:
+Add monitors in the browser, keep them in a `koru.yml` file, or do both. Monitors from the file are read-only in the browser, so the file stays the source of truth.
 
 ```yaml
 version: 1
+
+channels:
+  - key: team-chat
+    name: Team chat
+    type: SLACK
+    url: ${SLACK_WEBHOOK_URL}
+
 defaults:
   interval_seconds: 60
-  timeout_ms: 10000
   failure_threshold: 3
   recovery_threshold: 2
-retention:
-  raw_hours: 24
-  hourly_days: 30
-  daily_days: 400
+  channels: [team-chat]
+
 monitors:
-  - key: api-health
-    name: API health
+  - key: website
+    name: Website
     type: HTTP
     url: https://example.com/health
     expected_status: 200
-    contains: ok
+
   - key: postgres
     name: Postgres
     type: TCP
     host: 127.0.0.1
     port: 5432
-  - key: public-dns
-    name: Public DNS
-    type: DNS
-    host: example.com
-    record: A
-  - key: api-certificate
-    name: API certificate
+
+  - key: certificate
+    name: Certificate
     type: SSL
     host: example.com
     port: 443
     warn_days: 14
 ```
 
-See [`docs/configuration.md`](docs/configuration.md) and [`docs/server.md`](docs/server.md) for YAML sync semantics, `${ENV}` secret encryption (`KORU_SECRET_KEY`), notification outbox delivery, heartbeats, and authentication rules.
+Koru reads `${NAME}` values from the environment or `.env` and encrypts them before storing them. Check a file with `koru validate --config koru.yml`, and restart Koru to apply changes. The [configuration guide](docs/configuration.md) covers every field.
 
----
+## Commands
 
-## Probe Contracts
+You can also check something once, without a server or a database:
 
-- **HTTP (`http://`, `https://`):** Accepts `200-299` by default. Use `--status <code>` for an exact status or `--contains <text>` for a case-sensitive UTF-8 body assertion (capped at 1 MiB under the overall `--timeout`, default `10,000` ms). Redirects are returned directly and never followed.
-- **TCP (`tcp://host:port`):** Requires an explicit port (IPv6 targets use brackets, e.g. `tcp://[::1]:5432`).
-- **DNS (`dns://host`):** Supports `--record A|AAAA`, `--expect <address>`, and `--server <ip[:port]>`.
-- **SSL (`ssl://host[:port]`):** Defaults to port `443`, validates certificate chain and hostname trust, and returns `DEGRADED` within `--warn-days` (default `14`). Use `--ca <file>` to add a private PEM trust anchor without disabling verification.
-- **Sanitization:** Results omit target URLs, URL queries, response bodies, DNS answers, certificate subjects, and raw network errors. URL credentials are rejected. Local operator checks permit private addresses.
+```sh
+npx koru-uptime check https://example.com
+npx koru-uptime check tcp://127.0.0.1:5432 --timeout 3000
+npx koru-uptime check dns://example.com --record A
+npx koru-uptime check ssl://example.com:443 --warn-days 14 --json
+```
+
+| Command              | What it does                                                             |
+| -------------------- | ------------------------------------------------------------------------ |
+| `koru init`          | Create `koru.yml`, `.env` with a secret key, and the admin user          |
+| `koru serve`         | Run the monitors, dashboard, API, and status page                        |
+| `koru run`           | Run the monitors from a YAML file with no web server                     |
+| `koru check`         | Check one address and exit                                               |
+| `koru validate`      | Check a YAML file without running it                                     |
+| `koru status`        | Ask a running Koru how things are                                        |
+| `koru setup`         | Create the admin user or reset the password                              |
+| `koru backup`        | Save a safe copy of the database, even while Koru is running             |
+| `koru rotate-key`    | Encrypt the stored secrets again with a new key                          |
+| `koru unlock`        | Remove a lock left behind by a crash                                     |
+| `koru purge-history` | Permanently delete an archived monitor and its history                   |
+
+With npx, write `npx koru-uptime` instead of `koru`. Run `npx koru-uptime --help` for every option.
 
 <details>
-<summary><strong>CLI Exit Codes</strong></summary>
+<summary><strong>How each check behaves</strong></summary>
+
+- **HTTP:** accepts `200` to `299` by default. `--status` asks for an exact status and `--contains` for text in the body (case-sensitive, first 1 MiB). Redirects are not followed.
+- **TCP:** always needs a port. Write IPv6 addresses in brackets, such as `tcp://[::1]:5432`.
+- **DNS:** supports `--record A|AAAA`, `--expect <address>`, and `--server <ip[:port]>`.
+- **SSL:** uses port `443` by default, checks the certificate chain and host name, and reports `DEGRADED` when the certificate expires within `--warn-days` (14 by default). `--ca <file>` adds a private certificate authority.
+- **Private by default:** results leave out addresses, response bodies, DNS answers, and raw network errors.
+
+</details>
+
+<details>
+<summary><strong>Exit codes</strong></summary>
 
 | Exit code | Meaning                                                                           |
 | --------- | --------------------------------------------------------------------------------- |
@@ -218,42 +185,45 @@ See [`docs/configuration.md`](docs/configuration.md) and [`docs/server.md`](docs
 
 </details>
 
----
+## Run from source
 
-## Development & Verification
+You need Node.js 24 or later and pnpm 12.6.0.
 
 ```sh
-pnpm lint          # Biome lint and formatting check
-pnpm typecheck     # Backend + client TypeScript checks
-pnpm test          # Offline source test suite (loopback servers + temp SQLite dirs)
-pnpm build         # Compile TypeScript -> dist/ and bundle Vite client -> dist/client/
-pnpm test:dist     # Compiled CLI, storage, engine, and packaging smoke tests
-pnpm dev:client    # Local Vite dev server for the mock web UI
-node dist/cli/index.js --help
+git clone https://github.com/Sezergumus/koru-uptime.git
+cd koru-uptime
+pnpm install --frozen-lockfile
+pnpm build
+node dist/cli/index.js init
+node dist/cli/index.js serve
 ```
 
-All tests run completely offline using loopback HTTP/TCP/UDP DNS/TLS fixtures and isolated temporary directories; no internet access, external database, or `openssl` binary is required.
+If PowerShell blocks `pnpm`, use `pnpm.cmd`. If there is no prebuilt SQLite for your system, the install compiles it, which needs Python and C++ build tools.
 
----
+<details>
+<summary><strong>Development commands</strong></summary>
 
-## Project Status
+```sh
+pnpm dev:client    # Dashboard with sample data
+pnpm lint          # Lint and formatting
+pnpm typecheck     # Types for the server, dashboard, and website
+pnpm test          # Source tests, no internet needed
+pnpm build         # Build the CLI, server, and dashboard into dist/
+pnpm test:dist     # Tests for the built package
+```
 
-| Area                    | Scope                                                                                                                                                                                                              | Status          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| **Phase 1 (Steps 0-6)** | Probes (`http`, `tcp`, `dns`, `ssl`), `koru check`, SQLite storage & engine lock, scheduler/anti-flapping/write-buffer engine, roll-ups & bounded maintenance, strict `koru.yml` sync, `koru validate`, `koru run` | **Implemented** |
-| **Phase 2**             | Durable `notification_outbox`, `KORU_SECRET_KEY` (AES-256-GCM) secret storage, webhook/SMTP/console alerts, heartbeats, authenticated `koru serve`, `koru setup`, and `koru status`                                | **Implemented** |
-| **Phase 3**             | Live React + Vite + Tailwind UI (`src/client/`) hydrated by `koru serve` REST + SSE, session auth, and sanitized `/status` public stream (with standalone preview fallback)                                        | **Implemented** |
-| **Phase 4**             | Reproducible 200-monitor benchmark (`92.4 MB` headless / `92.9 MB` full active RSS on Node 24.9.0 Windows) and `node:sqlite` reassessment (`docs/performance.md`), plus `Dockerfile` and `koru.example.yml`        | **Implemented** |
+</details>
 
----
+CI runs on Windows and Linux with Node.js 24 and 26. Koru has not been tested on macOS.
 
-## Documentation & Agreement
+## Documentation
 
-- [`context.md`](context.md): Engineering rules, resource principles, and UI design philosophy ("If Linear Built Koru")
-- [`koru_architecture_and_project_documentation.md`](koru_architecture_and_project_documentation.md): Full product specification and delivery roadmap
-- [`PROJECT_STATUS.md`](PROJECT_STATUS.md): Detailed implementation log, verification evidence, and current limits
-- [`docs/storage.md`](docs/storage.md) · [`docs/engine.md`](docs/engine.md) · [`docs/rollups.md`](docs/rollups.md) · [`docs/configuration.md`](docs/configuration.md) · [`docs/server.md`](docs/server.md) · [`docs/performance.md`](docs/performance.md): Internal subsystem contracts
+- [Configuration](docs/configuration.md): the `koru.yml` file, secrets, and channels
+- [Server](docs/server.md): the API, sign-in, alerts, heartbeats, and the status page
+- [Performance](docs/performance.md): how memory use was measured
+- [Architecture](koru_architecture_and_project_documentation.md): how Koru is designed
+- Internals: [engine](docs/engine.md), [storage](docs/storage.md), and [history](docs/rollups.md)
 
-> Measured resource usage and `node:sqlite` comparison on Node `v24.9.0` (`win32` x64, 200 loopback HTTP monitors) are documented in [`docs/performance.md`](docs/performance.md).
->
-> Licensed under the **MIT License** ([`LICENSE`](LICENSE)).
+## License
+
+[MIT](LICENSE)
