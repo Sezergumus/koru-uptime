@@ -3,6 +3,7 @@ import { FolderGit2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchPublicStatusApi } from './api.ts';
 import { KORU_BRAND } from './brand.ts';
+import { startOfUtcDay } from './daily-health.ts';
 import {
   formatDurationSeconds,
   formatUptimePct,
@@ -10,9 +11,17 @@ import {
   formatUtcTimestamp,
   toPublicStatusSnapshot,
 } from './formatters.ts';
+import {
+  affectedOn,
+  type KoruState,
+  rowsFromPublicStatus,
+  stateOn,
+} from './koru-history.ts';
 import { KoruLogo } from './koru-logo.tsx';
+import { KoruSpiral } from './koru-spiral.tsx';
 import { useMonitorStore } from './monitor-store.tsx';
-import { StatusBadge, StatusDot } from './status-dot.tsx';
+import { PastDay } from './past-day.tsx';
+import { StatusDot } from './status-dot.tsx';
 import type { PublicStatusSnapshot } from './types.ts';
 
 export function PublicStatusPage() {
@@ -20,6 +29,8 @@ export function PublicStatusPage() {
   const [liveSnapshot, setLiveSnapshot] = useState<PublicStatusSnapshot | null>(
     null,
   );
+
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
   useEffect(() => {
     if (backendMode !== 'live') return;
@@ -73,43 +84,66 @@ export function PublicStatusPage() {
           ? 'MAINTENANCE'
           : 'UP';
 
+  const today = startOfUtcDay(effectiveNow);
+  const rows = useMemo(
+    () => rowsFromPublicStatus(snapshot, today),
+    [snapshot, today],
+  );
+  const liveState: KoruState =
+    rows.length === 0
+      ? 'idle'
+      : bannerDotState === 'DOWN'
+        ? 'down'
+        : bannerDotState === 'DEGRADED'
+          ? 'degraded'
+          : bannerDotState === 'MAINTENANCE'
+            ? 'maintenance'
+            : snapshot.monitors.some((m) => m.state === 'UP')
+              ? 'up'
+              : 'idle';
+  const state =
+    selectedDay === null ? liveState : stateOn(rows, selectedDay, today);
+
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-6">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <KoruLogo
-              state={bannerDotState}
-              size={20}
-              className="shrink-0 text-[#EDEDEF]"
-            />
-            <span className="text-[15px] font-semibold tracking-tight text-[#EDEDEF]">
-              {KORU_BRAND.name}
-            </span>
-          </div>
-          <span className="text-[12.5px] text-[#7A8089]">System Status</span>
-        </header>
-
-        {/* Overall Headline Banner */}
-        <div className="flex items-center justify-between rounded-[6px] border border-white/[0.08] bg-[#0F1012] p-5">
-          <div className="flex items-center gap-3.5">
-            <StatusDot
-              state={bannerDotState}
-              pulse={bannerDotState === 'DOWN'}
-              size="md"
-            />
-            <div>
-              <h1 className="heading-display text-[17px] font-semibold text-[#EDEDEF]">
-                {snapshot.headline}
-              </h1>
-              <p className="mt-0.5 text-[12.5px] text-[#8A8F98]">
-                Updated {formatUtcTimestamp(snapshot.generatedAt)}
-              </p>
-            </div>
-          </div>
-          <StatusBadge state={bannerDotState} />
+    <div className="monitor-pane min-w-0 flex-1 overflow-y-auto">
+      <section
+        aria-label="Current status"
+        className="overview-hero"
+        data-state={state}
+      >
+        <KoruSpiral
+          rows={rows}
+          state={state}
+          today={today}
+          selectedDay={selectedDay}
+          onSelectDay={setSelectedDay}
+        />
+        <div className="absolute top-5 left-6 z-[2] flex items-center gap-2 text-[14px] font-medium">
+          <KoruLogo
+            state={bannerDotState}
+            size={18}
+            className="shrink-0 text-[#EDEDEF]"
+          />
+          {KORU_BRAND.name}
         </div>
-
+        <div className="overview-copy">
+          {selectedDay === null ? (
+            <>
+              <h1>{snapshot.headline}</h1>
+              <p>Updated {formatUtcTimestamp(snapshot.generatedAt)}</p>
+            </>
+          ) : (
+            <PastDay
+              day={selectedDay}
+              today={today}
+              state={state}
+              affected={affectedOn(rows, selectedDay, today)}
+              onSelectDay={setSelectedDay}
+            />
+          )}
+        </div>
+      </section>
+      <div className="overview-body space-y-8">
         {/* Grouped Projects & Endpoints */}
         <div className="space-y-5">
           {groupedByProject.map(([projectName, projectList]) => (
@@ -186,6 +220,11 @@ export function PublicStatusPage() {
             Past Incidents
           </h2>
           <div className="divide-y divide-white/[0.06] rounded-[6px] border border-white/[0.06] bg-[#0F1012]">
+            {snapshot.incidents.length === 0 ? (
+              <p className="px-5 py-3.5 text-[13.5px] text-[#8A8F98]">
+                No incidents recorded.
+              </p>
+            ) : null}
             {snapshot.incidents.map((inc) => {
               const isOpen = inc.resolvedAt === null;
               const duration =

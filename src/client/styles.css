@@ -210,6 +210,13 @@ body {
 }
 
 /* Sets the light of any surface that reflects health. */
+/* Registered as numbers so the status dot can animate between colors. */
+@property --glow {
+  syntax: "<number>#";
+  inherits: true;
+  initial-value: 138, 143, 152;
+}
+
 [data-state="down"] {
   --glow: 239, 68, 68;
 }
@@ -218,6 +225,9 @@ body {
 }
 [data-state="up"] {
   --glow: 16, 185, 129;
+}
+[data-state="maintenance"] {
+  --glow: 129, 132, 255;
 }
 [data-state="idle"] {
   --glow: 138, 143, 152;
@@ -306,9 +316,33 @@ body {
   height: 100%;
 }
 
+.koru-stage[role="slider"] {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* Pointing at a monitor on the page leaves only its own lines lit. */
+.koru-base,
+.koru-focus {
+  transition: opacity 220ms var(--ease-out);
+}
+
+.koru-stage[data-highlight] .koru-base {
+  opacity: 0.2;
+}
+
+.koru-focus {
+  opacity: 0;
+}
+
+.koru-stage[data-highlight] .koru-focus {
+  opacity: 1;
+}
+
 /* The status dot of the logo, as a small lamp. */
 .koru-dot {
   position: absolute;
+  transition: --glow 420ms ease-in-out;
   border-radius: 50%;
   background: radial-gradient(
     circle at 36% 30%,
@@ -317,6 +351,20 @@ body {
     color-mix(in srgb, rgb(var(--glow)), black 48%)
   );
   transform: translate(-50%, -50%);
+}
+
+.koru-flare {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(
+    circle at 42% 38%,
+    #fff 30%,
+    rgba(255, 255, 255, 0.82)
+  );
+  border-radius: 50%;
+  box-shadow: 0 0 36px rgba(255, 255, 255, 0.55);
+  opacity: 0;
 }
 
 .koru-dot::before {
@@ -341,6 +389,84 @@ body {
   }
 }
 
+.koru-tip b,
+.koru-tip span {
+  display: block;
+}
+
+.koru-tip b {
+  font-weight: 500;
+}
+
+.koru-tip span {
+  color: #a4a9b1;
+}
+
+.koru-wall-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #a4a9b1;
+  border-radius: 6px;
+}
+
+.koru-wall-button:hover {
+  color: #ededef;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.koru-wall-button:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.past-day-date {
+  margin: 0 0 12px;
+}
+
+.past-day-list {
+  max-width: 380px;
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.koru-wall {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  color: #ededef;
+  background: #0a0b0d;
+}
+
+.koru-wall[data-idle] {
+  cursor: none;
+}
+
+.koru-wall[data-idle] .koru-wall-button {
+  opacity: 0;
+}
+
+.koru-login {
+  min-height: 100vh;
+}
+
+.koru-login .overview-hero {
+  height: auto;
+  min-height: 100vh;
+}
+
+.koru-login-form {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 340px);
+  margin-left: clamp(0px, 6cqi, 96px);
+}
+
 .koru-tip {
   position: absolute;
   z-index: 3;
@@ -355,21 +481,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.overview-day {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  z-index: 3;
-  width: 320px;
-  max-height: 60%;
-  padding: 12px 14px 8px;
-  overflow-y: auto;
-  font-size: 13px;
-  background: rgba(15, 16, 18, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-}
-
 .overview-body {
   position: relative;
   padding: 32px 40px 56px;
@@ -377,17 +488,134 @@ body {
 
 .overview-issues {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
   margin-bottom: 44px;
+}
+
+/* An outage takes the room; slowdowns and warnings stand beside it. */
+.overview-issues[data-mixed] {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+}
+
+.overview-issue-column {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.overview-issue-column > .overview-issue {
+  flex: 1 1 260px;
+}
+
+.issue-evidence {
+  display: block;
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.issue-ticks {
+  display: flex;
+  gap: 3px;
+  height: 30px;
+}
+
+.overview-issues[data-mixed] .issue-ticks:not([data-size]) {
+  height: 52px;
+}
+
+.issue-ticks[data-size="small"] {
+  height: 12px;
+}
+
+.issue-ticks i {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+.issue-ticks i[data-status="up"] {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.issue-ticks i[data-status="degraded"] {
+  background: var(--state-degraded);
+}
+
+.issue-ticks i[data-status="down"] {
+  background: var(--state-down);
+}
+
+.issue-caption {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #b4b8bf;
+}
+
+.overview-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 44px;
+}
+
+.overview-quiet h2 {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.overview-quiet button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: #a4a9b1;
+  border-radius: 4px;
+}
+
+.overview-quiet button:hover {
+  color: #ededef;
+}
+
+.overview-quiet button:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.activity-outage {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #8a8f98;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-track {
+  flex: 1;
+}
+
+.activity-track i {
+  display: block;
+  min-width: 4px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 2px;
+}
+
+.activity-track i[data-open] {
+  background: var(--state-down);
 }
 
 .overview-issue {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 216px;
-  padding: 18px 18px 84px;
+  min-height: 172px;
+  padding: 18px;
   overflow: hidden;
   text-align: left;
   background: linear-gradient(
@@ -396,7 +624,33 @@ body {
     rgba(var(--glow), 0.05) 70%
   );
   border-radius: 10px;
-  transition: background-color 150ms var(--ease-out);
+  transition:
+    background-color 150ms var(--ease-out),
+    --glow 700ms ease-in-out;
+}
+
+.overview-issue[data-severity="degraded"]:has(.overview-issue-chart) {
+  padding-bottom: 72px;
+}
+
+.overview-issue[data-severity="degraded"] .overview-issue-time {
+  font-size: 28px;
+}
+
+.overview-issues[data-mixed] [data-severity="down"] .overview-issue-time {
+  font-size: 56px;
+}
+
+/* A recovery is shown for a moment, then the card leaves. */
+.overview-issue[data-recovered] {
+  animation: issue-leave 450ms ease-in 6s forwards;
+}
+
+@keyframes issue-leave {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .overview-issue:hover {
@@ -421,7 +675,7 @@ body {
   position: absolute;
   inset: auto 0 0;
   width: 100%;
-  height: 64px;
+  height: 56px;
   pointer-events: none;
 }
 
@@ -429,6 +683,49 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 48px;
+}
+
+/* Read from across a room, so everything grows with the screen. */
+@container monitor-pane (min-width: 601px) {
+  .koru-wall .overview-hero {
+    height: 100vh;
+    padding: 6vh 5vw;
+  }
+
+  .koru-wall .overview-copy h1 {
+    font-size: clamp(48px, 6.4cqi, 150px);
+  }
+
+  .koru-wall .overview-copy p {
+    font-size: clamp(18px, 1.7cqi, 36px);
+  }
+
+  .koru-wall .overview-figures dt {
+    font-size: clamp(13px, 1cqi, 22px);
+  }
+
+  .koru-wall .overview-figures dd {
+    font-size: clamp(26px, 2.4cqi, 54px);
+  }
+}
+
+.wall-issues {
+  position: absolute;
+  bottom: 5vh;
+  left: 5cqi;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  max-width: 90%;
+  font-size: clamp(14px, 1.2cqi, 24px);
+  pointer-events: none;
+}
+
+.wall-issues li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 
 @container monitor-pane (max-width: 880px) {
@@ -444,6 +741,10 @@ body {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
+
+  .overview-issues[data-mixed] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* On phones the koru stands above the words instead of beside them. */
@@ -451,6 +752,30 @@ body {
   .overview-hero {
     height: auto;
     padding: 350px 20px 20px;
+  }
+
+  .wall-issues {
+    position: static;
+    max-width: none;
+    margin-top: 24px;
+  }
+
+  .koru-wall {
+    overflow-y: auto;
+  }
+
+  .koru-wall .overview-hero {
+    display: block;
+    min-height: 100%;
+  }
+
+  .koru-login .overview-hero {
+    align-items: flex-start;
+  }
+
+  .koru-login-form {
+    width: 100%;
+    margin-left: 0;
   }
 
   .overview-copy {
@@ -472,12 +797,6 @@ body {
 
   .overview-body {
     padding-inline: 20px;
-  }
-
-  .overview-day {
-    right: 12px;
-    left: 12px;
-    width: auto;
   }
 }
 
@@ -504,12 +823,13 @@ body {
 
 .overview-event {
   display: flex;
-  width: 100%;
+  width: calc(100% + 24px);
   align-items: center;
   gap: 10px;
-  padding: 10px 4px;
+  padding: 10px 12px;
+  margin-inline: -12px;
   text-align: left;
-  border-radius: 4px;
+  border-radius: 8px;
   transition: background-color 150ms var(--ease-out);
 }
 
@@ -522,47 +842,97 @@ body {
 }
 
 .overview-project {
+  position: relative;
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) minmax(0, 1.35fr) 72px;
-  align-items: center;
   gap: 12px;
-  width: 100%;
-  padding: 10px 4px;
-  text-align: left;
-  border-radius: 4px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-inline: -12px;
+  border-radius: 8px;
   transition: background-color 150ms var(--ease-out);
+}
+
+/* The divider follows the text, not the wider hover area. */
+.overview-list > .overview-project {
+  border-top: 0;
+}
+
+.overview-project::before {
+  position: absolute;
+  inset: 0 12px auto;
+  height: 1px;
+  content: "";
+  background: var(--border-subtle);
 }
 
 .overview-project:hover {
   background-color: var(--bg-hover);
 }
 
-.overview-project:focus-visible {
+.overview-project-link {
+  min-width: 0;
+  text-align: left;
+}
+
+.overview-project-link:focus-visible {
+  outline: none;
+}
+
+/* The name's button covers the row, and the days sit above it. */
+.overview-project-link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: 8px;
+}
+
+.overview-project-link:focus-visible::after {
   outline: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 .overview-project-days {
+  position: relative;
+  z-index: 1;
   display: flex;
-  gap: 3px;
-  height: 24px;
+  height: 28px;
 }
 
-.overview-project-days i {
+.overview-project-days button {
   flex: 1;
-  border-radius: 1px;
   background: rgba(255, 255, 255, 0.06);
+  background-clip: padding-box;
+  border: solid transparent;
+  border-width: 2px 1.5px;
+  border-radius: 3px;
+  transition: opacity 150ms var(--ease-out);
 }
 
-.overview-project-days i[data-day="up"] {
-  background: rgba(255, 255, 255, 0.24);
+.overview-project-days button[data-day="up"] {
+  background-color: rgba(255, 255, 255, 0.24);
 }
 
-.overview-project-days i[data-day="degraded"] {
-  background: var(--state-degraded);
+.overview-project-days button[data-day="degraded"] {
+  background-color: var(--state-degraded);
 }
 
-.overview-project-days i[data-day="down"] {
-  background: var(--state-down);
+.overview-project-days button[data-day="down"] {
+  background-color: var(--state-down);
+}
+
+.overview-project-days[data-picking] button:not([data-selected]) {
+  opacity: 0.4;
+}
+
+.overview-project-days button:hover,
+.overview-project-days button[data-selected] {
+  border-block-width: 0;
+  opacity: 1;
+}
+
+.overview-project-days button[data-day="up"]:hover,
+.overview-project-days button[data-day="up"][data-selected] {
+  background-color: #ededef;
 }
 
 .scroll-edge-bottom {
@@ -694,6 +1064,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .koru-dot,
+  .overview-issue,
+  .overview-project-days button {
+    transition: none;
+  }
+
+  .overview-issue[data-recovered] {
+    animation: none;
+  }
+
   :root .koru-dot::before,
   :root .animate-check-flash,
   :root .animate-radar-pulse::after,

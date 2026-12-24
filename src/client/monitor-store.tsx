@@ -113,6 +113,7 @@ type MonitorStoreValue = {
   readonly nowEpoch: number;
   readonly datasetPreset: DatasetPreset;
   readonly liveStreamEnabled: boolean;
+  readonly connectionLost: boolean;
   readonly demoMode: boolean;
   readonly densityMode: DensityMode;
   readonly lastProbeTicker: ProbeTickerItem | null;
@@ -140,6 +141,8 @@ type MonitorStoreValue = {
   readonly openEditMonitorForm: (key: string) => void;
   readonly closeMonitorForm: () => void;
   readonly setDatasetPreset: (preset: DatasetPreset) => void;
+  readonly simulateRecovery: () => void;
+  readonly simulateOutage: () => void;
   readonly setLiveStreamEnabled: (enabled: boolean) => void;
   readonly setDemoMode: (enabled: boolean) => void;
   readonly pushToast: (
@@ -171,6 +174,9 @@ type MonitorStoreValue = {
 
 const MonitorStoreContext = createContext<MonitorStoreValue | null>(null);
 
+const CONNECTION_GRACE_MS = 5000;
+const STREAM_RETRY_MS = 10_000;
+
 export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [backendMode, setBackendMode] = useState<BackendMode>('checking');
   const [authState, setAuthState] = useState<AuthState>({
@@ -191,6 +197,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
   const [datasetPreset, setDatasetPresetState] =
     useState<DatasetPreset>('default');
   const [liveStreamEnabled, setLiveStreamEnabled] = useState<boolean>(true);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [streamAttempt, setStreamAttempt] = useState(0);
   const [demoMode, setDemoMode] = useState<boolean>(false);
   const [densityMode, setDensityMode] = useState<DensityMode>('comfortable');
   const [lastProbeTicker, setLastProbeTicker] =
@@ -297,7 +305,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       if (!active) return;
       if (error instanceof ApiError && error.status === 401) {
         setAuthState((prev) => ({ ...prev, authenticated: false }));
-      } else {
+      } else if (streamAttempt === 0) {
         notify(
           'error',
           error instanceof Error
@@ -308,6 +316,44 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     });
 
     const source = new EventSource('/api/events');
+    let lostTimer: number | undefined;
+    let retryTimer: number | undefined;
+    let missedEvents = false;
+    source.addEventListener('error', () => {
+      if (!active) return;
+      missedEvents = true;
+      // A short blip recovers by itself, so only a lasting loss is reported.
+      lostTimer ??= window.setTimeout(
+        () => setConnectionLost(true),
+        CONNECTION_GRACE_MS,
+      );
+      if (source.readyState === EventSource.CLOSED) {
+        retryTimer ??= window.setTimeout(
+          () => setStreamAttempt((attempt) => attempt + 1),
+          STREAM_RETRY_MS,
+        );
+      }
+    });
+    source.addEventListener('ready', () => {
+      if (!active) return;
+      window.clearTimeout(lostTimer);
+      lostTimer = undefined;
+      if (!missedEvents) {
+        setConnectionLost(false);
+        return;
+      }
+      missedEvents = false;
+      void hydrateWorkspace()
+        .then(() => {
+          if (active) setConnectionLost(false);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          if (error instanceof ApiError && error.status === 401) {
+            setAuthState((prev) => ({ ...prev, authenticated: false }));
+          }
+        });
+    });
     const upsertMonitor = (updated: ClientMonitor) => {
       setMonitors((prev) => {
         const exists = prev.some((m) => m.key === updated.key);
@@ -438,6 +484,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
 
     return () => {
       active = false;
+      window.clearTimeout(lostTimer);
+      window.clearTimeout(retryTimer);
       source.close();
     };
   }, [
@@ -446,6 +494,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
     flashMonitorRow,
     hydrateWorkspace,
     notify,
+    streamAttempt,
   ]);
 
   const login = useCallback(async (username: string, password: string) => {
@@ -512,6 +561,42 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
 
     return () => clearInterval(timer);
   }, [backendMode, flashMonitorRow, liveStreamEnabled, monitors]);
+
+  // Preview data never changes health by itself, so this makes both transitions visible.
+  const simulateRecovery = useCallback(() => {
+    if (backendMode !== 'preview') return;
+    setMonitors((prev) =>
+      prev.map((m) =>
+        m.mode === 'ACTIVE' && (m.health === 'DOWN' || m.health === 'DEGRADED')
+          ? {
+              ...m,
+              health: 'UP',
+              lastErrorCode: null,
+              lastDiagnostic: null,
+              lastTransitionAt: nowEpoch,
+              failureStreak: 0,
+            }
+          : m,
+      ),
+    );
+    setIncidents((prev) =>
+      prev.map((incident) =>
+        incident.resolvedAt === null
+          ? {
+              ...incident,
+              resolvedAt: nowEpoch,
+              resolutionReason: 'recovered',
+            }
+          : incident,
+      ),
+    );
+  }, [backendMode, nowEpoch]);
+
+  const simulateOutage = useCallback(() => {
+    if (backendMode !== 'preview') return;
+    setMonitors(INITIAL_MONITORS);
+    setIncidents(INITIAL_INCIDENTS);
+  }, [backendMode]);
 
   const setDatasetPreset = useCallback(
     (preset: DatasetPreset) => {
@@ -1601,6 +1686,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       nowEpoch,
       datasetPreset,
       liveStreamEnabled,
+      connectionLost,
       demoMode,
       densityMode,
       lastProbeTicker,
@@ -1628,6 +1714,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       openEditMonitorForm,
       closeMonitorForm,
       setDatasetPreset,
+      simulateRecovery,
+      simulateOutage,
       setLiveStreamEnabled,
       setDemoMode,
       pushToast: notify,
@@ -1668,6 +1756,7 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       isShortcutsOpen,
       lastProbeTicker,
       liveStreamEnabled,
+      connectionLost,
       login,
       logout,
       monitors,
@@ -1685,6 +1774,8 @@ export function MonitorStoreProvider(props: { readonly children: ReactNode }) {
       selectedMonitorKeys,
       selectedProjectFilter,
       setDatasetPreset,
+      simulateRecovery,
+      simulateOutage,
       simulateOutageTransition,
       telemetry,
       toasts,

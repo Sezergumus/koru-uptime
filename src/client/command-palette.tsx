@@ -7,6 +7,7 @@ import {
   FolderGit2,
   Globe,
   LayoutDashboard,
+  Maximize2,
   Pause,
   Play,
   Plus,
@@ -49,6 +50,9 @@ export function CommandPalette() {
     toggleMaintenanceMonitor,
     simulateOutageTransition,
     setDatasetPreset,
+    backendMode,
+    simulateRecovery,
+    simulateOutage,
     setLiveStreamEnabled,
     setDemoMode,
   } = useMonitorStore();
@@ -180,6 +184,17 @@ export function CommandPalette() {
         },
       },
       {
+        id: 'nav-wall-display',
+        section: 'Actions & Navigation',
+        label: 'Open wall display',
+        shortcut: 'F',
+        icon: Maximize2,
+        onSelect: () => {
+          navigate('/', { state: { wall: true } });
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
         id: 'nav-monitors',
         section: 'Actions & Navigation',
         label: 'Go to All Monitors',
@@ -267,6 +282,32 @@ export function CommandPalette() {
           setCommandPaletteOpen(false);
         },
       },
+      ...(backendMode === 'preview'
+        ? [
+            {
+              id: 'env-simulate-recovery',
+              section: 'Simulation & Datasets',
+              label: 'Simulate recovery of every monitor',
+              icon: Database,
+              onSelect: () => {
+                simulateRecovery();
+                navigate('/');
+                setCommandPaletteOpen(false);
+              },
+            },
+            {
+              id: 'env-simulate-outage',
+              section: 'Simulation & Datasets',
+              label: 'Simulate outage (restore sample issues)',
+              icon: Database,
+              onSelect: () => {
+                simulateOutage();
+                navigate('/');
+                setCommandPaletteOpen(false);
+              },
+            },
+          ]
+        : []),
       {
         id: 'env-preset-default',
         section: 'Simulation & Datasets',
@@ -328,6 +369,7 @@ export function CommandPalette() {
         .includes(q),
     );
   }, [
+    backendMode,
     demoMode,
     liveStreamEnabled,
     monitors,
@@ -343,7 +385,9 @@ export function CommandPalette() {
     setLiveStreamEnabled,
     setSelectedProjectFilter,
     setSelectedMonitorKey,
+    simulateOutage,
     simulateOutageTransition,
+    simulateRecovery,
     toggleMaintenanceMonitor,
     togglePauseMonitor,
   ]);

@@ -1,6 +1,6 @@
 // Renders the Overview header: the engraved koru, the current state in words, and key figures.
-import { ArrowRight, Play } from 'lucide-react';
-import { type ReactNode, useMemo } from 'react';
+import { ArrowRight, Maximize2, Play, Plus } from 'lucide-react';
+import { useMemo } from 'react';
 import { startOfUtcDay } from './daily-health.ts';
 import {
   computeTimeWeightedUptimePct,
@@ -9,7 +9,15 @@ import {
   formatUptimePct,
   formatUtcTimestamp,
 } from './formatters.ts';
+import {
+  affectedOn,
+  type KoruState,
+  rowsFromMonitors,
+  stateOn,
+} from './koru-history.ts';
 import { KoruSpiral } from './koru-spiral.tsx';
+import { PastDay } from './past-day.tsx';
+import { StatusDot } from './status-dot.tsx';
 import type { ClientMonitor } from './types.ts';
 
 function median(values: readonly number[]): number | null {
@@ -25,11 +33,15 @@ export function OverviewHero(props: {
   readonly monitors: readonly ClientMonitor[];
   readonly nowEpoch: number;
   readonly selectedDay: number | null;
-  readonly onSelectDay: (bucketStart: number) => void;
+  readonly onSelectDay: (day: number | null) => void;
+  readonly highlight: ReadonlySet<string> | null;
+  readonly connectionLost: boolean;
+  readonly isWall: boolean;
+  readonly onOpenWall: () => void;
+  readonly onAddMonitor: () => void;
   readonly onInspect: (key: string) => void;
   readonly onRunCheck: (key: string) => void;
   readonly onShowIssues: () => void;
-  readonly children?: ReactNode;
 }) {
   const { monitors } = props;
   const active = monitors.filter((m) => m.mode === 'ACTIVE');
@@ -38,7 +50,7 @@ export function OverviewHero(props: {
   const upCount = active.filter((m) => m.health === 'UP').length;
   const issues = [...down, ...degraded];
   const lead = issues[0];
-  const state =
+  const liveState: KoruState =
     down.length > 0
       ? 'down'
       : degraded.length > 0
@@ -47,112 +59,220 @@ export function OverviewHero(props: {
           ? 'up'
           : 'idle';
 
-  const uptime = useMemo(
-    () => computeTimeWeightedUptimePct(monitors.flatMap((m) => m.dailyRollups)),
-    [monitors],
+  const today = startOfUtcDay(props.nowEpoch);
+  const day = props.selectedDay;
+  const rows = useMemo(
+    () => rowsFromMonitors(monitors, today),
+    [monitors, today],
   );
+  // Without a connection the health is unknown, so the mark goes dim instead of staying green.
+  const state =
+    day !== null
+      ? stateOn(rows, day, today)
+      : props.connectionLost
+        ? 'idle'
+        : liveState;
+  const buckets = useMemo(
+    () =>
+      monitors.flatMap((m) =>
+        day === null
+          ? m.dailyRollups
+          : m.dailyRollups.filter((b) => b.bucketStart === day),
+      ),
+    [day, monitors],
+  );
+  const uptime = computeTimeWeightedUptimePct(buckets);
+  const affected = useMemo(() => {
+    if (day === null) return [];
+    const byKey = new Map(monitors.map((m) => [m.key, m]));
+    return affectedOn(rows, day, today).map((entry) => {
+      const bucket = byKey
+        .get(entry.key)
+        ?.dailyRollups.find((b) => b.bucketStart === day);
+      return bucket
+        ? {
+            ...entry,
+            detail: `${formatDurationSeconds(bucket.seconds[entry.state])} ${entry.state.toLowerCase()}`,
+          }
+        : entry;
+    });
+  }, [day, monitors, rows, today]);
   const medianLatency = median(
-    active.flatMap((m) =>
-      m.latestLatencyMs === null ? [] : [m.latestLatencyMs],
-    ),
+    day === null
+      ? active.flatMap((m) =>
+          m.latestLatencyMs === null ? [] : [m.latestLatencyMs],
+        )
+      : buckets.flatMap((b) => (b.latencyAvg === null ? [] : [b.latencyAvg])),
   );
 
   const leadGroup = down.length > 0 ? down : degraded;
   const headline =
     lead === undefined
-      ? state === 'up'
-        ? 'Everything is\u00a0up'
-        : 'Waiting for the first checks'
+      ? monitors.length === 0
+        ? 'Nothing to\u00a0watch\u00a0yet'
+        : liveState === 'up'
+          ? 'Everything is\u00a0up'
+          : 'Waiting for the first checks'
       : leadGroup.length === 1
-        ? `${lead.name.replace(/\s*\([^)]*\)$/, '')} is\u00a0${state}`
-        : `${leadGroup.length} monitors are\u00a0${state}`;
+        ? `${lead.name.replace(/\s*\([^)]*\)$/, '')} is\u00a0${liveState}`
+        : `${leadGroup.length} monitors are\u00a0${liveState}`;
 
   return (
     <section
       aria-label="Current status"
       className="overview-hero"
       data-state={state}
+      data-wall={props.isWall || undefined}
     >
       <KoruSpiral
-        monitors={monitors}
+        rows={rows}
         state={state}
-        today={startOfUtcDay(props.nowEpoch)}
-        selectedDay={props.selectedDay}
+        today={today}
+        selectedDay={day}
+        highlight={props.highlight}
         onSelectDay={props.onSelectDay}
       />
       <div className="overview-copy">
-        <h1>{headline}</h1>
-        {lead !== undefined ? (
+        {day !== null ? (
+          <PastDay
+            day={day}
+            today={today}
+            state={state}
+            affected={affected}
+            onSelectDay={props.onSelectDay}
+            onInspect={props.onInspect}
+          />
+        ) : props.connectionLost ? (
           <>
+            <h1>Connection{'\u00a0'}lost</h1>
             <p>
-              {lead.lastDiagnostic ?? lead.lastErrorCode ?? lead.health}
-              {lead.lastTransitionAt !== null ? (
-                <span
-                  title={`Since ${formatUtcTimestamp(lead.lastTransitionAt)}`}
-                  className="ml-2 whitespace-nowrap tabular-nums text-white"
-                >
-                  {formatDurationSeconds(
-                    props.nowEpoch - lead.lastTransitionAt,
-                  )}
-                </span>
-              ) : null}
+              Koru is not responding. Last update{' '}
+              {formatUtcTimestamp(props.nowEpoch)}.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => props.onInspect(lead.key)}
-                className="btn-tactile inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
-              >
-                Inspect
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => props.onRunCheck(lead.key)}
-                className="btn-tactile inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-white/20 bg-white/[0.06] px-3.5 text-[13px] font-medium text-[#EDEDEF] hover:border-white/35 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
-              >
-                <Play className="h-3 w-3" />
-                Run check
-              </button>
-              {issues.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={props.onShowIssues}
-                  className="pressable h-9 rounded-[6px] px-2 text-[13px] text-[#B4B8BF] hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
-                >
-                  {issues.length - 1} more{' '}
-                  {issues.length === 2 ? 'issue' : 'issues'}
-                </button>
-              ) : null}
-            </div>
           </>
         ) : (
-          <p>
-            {state === 'up'
-              ? `${upCount} of ${monitors.length} monitors are up.`
-              : 'Results appear here as soon as a check completes.'}
-          </p>
+          <>
+            <h1>{headline}</h1>
+            {lead !== undefined ? (
+              <>
+                <p>
+                  {lead.lastDiagnostic ?? lead.lastErrorCode ?? lead.health}
+                  {lead.lastTransitionAt !== null ? (
+                    <span
+                      title={`Since ${formatUtcTimestamp(lead.lastTransitionAt)}`}
+                      className="ml-2 whitespace-nowrap tabular-nums text-white"
+                    >
+                      {formatDurationSeconds(
+                        props.nowEpoch - lead.lastTransitionAt,
+                      )}
+                    </span>
+                  ) : null}
+                </p>
+                {props.isWall ? null : (
+                  <div className="mt-6 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => props.onInspect(lead.key)}
+                      className="btn-tactile inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+                    >
+                      Inspect
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onRunCheck(lead.key)}
+                      className="btn-tactile inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-white/20 bg-white/[0.06] px-3.5 text-[13px] font-medium text-[#EDEDEF] hover:border-white/35 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+                    >
+                      <Play className="h-3 w-3" />
+                      Run check
+                    </button>
+                    {issues.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={props.onShowIssues}
+                        className="pressable h-9 rounded-[6px] px-2 text-[13px] text-[#B4B8BF] hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+                      >
+                        {issues.length - 1} more{' '}
+                        {issues.length === 2 ? 'issue' : 'issues'}
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </>
+            ) : monitors.length === 0 ? (
+              <>
+                <p>
+                  Add your first monitor and the koru wakes up with its first
+                  successful check. You can also define monitors in koru.yml.
+                </p>
+                <button
+                  type="button"
+                  onClick={props.onAddMonitor}
+                  className="btn-tactile mt-6 inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[#EDEDEF] px-3.5 text-[13px] font-medium text-[#08090A] hover:opacity-90 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New monitor
+                </button>
+              </>
+            ) : (
+              <p>
+                {liveState === 'up'
+                  ? `${upCount} of ${monitors.length} monitors are up.`
+                  : 'Results appear here as soon as a check completes.'}
+              </p>
+            )}
+          </>
         )}
-
-        <dl className="overview-figures">
-          <div>
-            <dt>90d uptime</dt>
-            <dd>{formatUptimePct(uptime)}</dd>
-          </div>
-          <div>
-            <dt>Up now</dt>
-            <dd>
-              {upCount}
-              <small> / {monitors.length}</small>
-            </dd>
-          </div>
-          <div>
-            <dt>Median latency</dt>
-            <dd>{formatLatencyMs(medianLatency)}</dd>
-          </div>
-        </dl>
+        {monitors.length === 0 ||
+        (props.connectionLost && day === null) ? null : (
+          <dl className="overview-figures">
+            <div>
+              <dt>{day === null ? '90d uptime' : 'Uptime that day'}</dt>
+              <dd>{formatUptimePct(uptime)}</dd>
+            </div>
+            <div>
+              <dt>{day === null ? 'Up now' : 'Affected'}</dt>
+              <dd>
+                {day === null ? upCount : affected.length}
+                <small> / {monitors.length}</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Median latency</dt>
+              <dd>{formatLatencyMs(medianLatency)}</dd>
+            </div>
+          </dl>
+        )}
       </div>
-      {props.children}
+      {props.isWall ? (
+        issues.length > 1 && day === null && !props.connectionLost ? (
+          <ul className="wall-issues">
+            {issues.slice(1, 6).map((m) => (
+              <li key={m.key}>
+                <StatusDot state={m.health} />
+                <span className="truncate">{m.name}</span>
+                <span className="text-[#8A8F98] tabular-nums">
+                  {m.lastTransitionAt === null
+                    ? ''
+                    : formatDurationSeconds(
+                        props.nowEpoch - m.lastTransitionAt,
+                      )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null
+      ) : (
+        <button
+          type="button"
+          aria-label="Open wall display"
+          title="Wall display (F)"
+          onClick={props.onOpenWall}
+          className="koru-wall-button pressable"
+        >
+          <Maximize2 className="h-4 w-4" />
+        </button>
+      )}
     </section>
   );
 }

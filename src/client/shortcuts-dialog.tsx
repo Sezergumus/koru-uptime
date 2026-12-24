@@ -9,6 +9,7 @@ const SHORTCUT_GROUPS = [
     items: [
       { keys: '⌘K / Ctrl+K', label: 'Open command palette' },
       { keys: 'G then O', label: 'Go to Overview' },
+      { keys: 'F', label: 'Wall display on Overview' },
       { keys: 'G then M', label: 'Go to Monitors' },
       { keys: 'G then I', label: 'Go to Incidents' },
       { keys: 'G then S', label: 'Go to Settings & Engine' },

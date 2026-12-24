@@ -26,7 +26,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.site.json --noEmit",
-    "test": "node --test --test-timeout=15000 test/clientModel.test.ts test/config.test.ts test/validateCli.test.ts test/configSync.test.ts test/run.test.ts test/probes.test.ts test/cli.test.ts test/db.test.ts test/migrations.test.ts test/engineLock.test.ts test/stateMachine.test.ts test/scheduler.test.ts test/writeBuffer.test.ts test/engine.test.ts test/rollup.test.ts test/phase2Core.test.ts test/server.test.ts test/extensions.test.ts test/onboarding.test.ts",
+    "test": "node --test --test-timeout=15000 test/clientModel.test.ts test/koruHistory.test.ts test/config.test.ts test/validateCli.test.ts test/configSync.test.ts test/run.test.ts test/probes.test.ts test/cli.test.ts test/db.test.ts test/migrations.test.ts test/engineLock.test.ts test/stateMachine.test.ts test/scheduler.test.ts test/writeBuffer.test.ts test/engine.test.ts test/rollup.test.ts test/phase2Core.test.ts test/server.test.ts test/assets.test.ts test/extensions.test.ts test/onboarding.test.ts",
     "build": "tsc -p tsconfig.build.json && vite build",
     "build:client": "vite build",
     "build:site": "vite build --config vite.site.config.ts",

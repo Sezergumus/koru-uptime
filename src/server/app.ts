@@ -15,6 +15,7 @@ import type {
   MonitorInput,
   MonitorMode,
 } from '../shared/storageTypes.ts';
+import { gzipAssets } from './assets.ts';
 import {
   type AuthContext,
   authenticateRequest,
@@ -1088,6 +1089,16 @@ export function createKoruServerApp(options: ServerOptions): {
       res.json(buildPublicStatusView(storage));
     });
   } else if (existsSync(join(clientDistDir, 'index.html'))) {
+    // Asset names change with their content, so browsers may keep them for good.
+    const assetsDir = join(clientDistDir, 'assets');
+    if (existsSync(assetsDir)) app.use('/assets', gzipAssets(assetsDir));
+    app.use(
+      '/assets',
+      express.static(assetsDir, {
+        immutable: true,
+        maxAge: '1y',
+      }),
+    );
     app.use(express.static(clientDistDir, { index: false }));
     app.get(
       [

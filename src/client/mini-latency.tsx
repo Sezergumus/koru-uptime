@@ -16,6 +16,8 @@ export function MiniLatency(props: {
   readonly buckets: readonly HourlySummaryBucket[];
   readonly state: VisualState;
   readonly className: string;
+  // The usual level, drawn as a dashed line to compare against.
+  readonly reference?: number | null;
 }) {
   const gradientId = useId();
   const values = props.buckets
@@ -24,14 +26,14 @@ export function MiniLatency(props: {
   if (values.length < 2) {
     return <span className={`block ${props.className}`} />;
   }
-  const min = Math.min(...values);
+  const reference = props.reference ?? null;
+  const shown = reference === null ? values : [...values, reference];
+  const min = Math.min(...shown);
   // A floor on the range keeps millisecond noise from looking like a spike.
-  const range = Math.max(Math.max(...values) - min, min * 0.5, 1);
+  const range = Math.max(Math.max(...shown) - min, min * 0.5, 1);
+  const toY = (v: number) => (27 - ((v - min) / range) * 22).toFixed(1);
   const line = values
-    .map(
-      (v, i) =>
-        `${((i / (values.length - 1)) * 100).toFixed(1)},${(27 - ((v - min) / range) * 22).toFixed(1)}`,
-    )
+    .map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${toY(v)}`)
     .join(' ');
   const color = STROKE[props.state];
   return (
@@ -56,6 +58,17 @@ export function MiniLatency(props: {
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
       />
+      {reference === null ? null : (
+        <line
+          x1="0"
+          x2="100"
+          y1={toY(reference)}
+          y2={toY(reference)}
+          stroke="rgba(255,255,255,0.55)"
+          strokeDasharray="4 4"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
     </svg>
   );
 }

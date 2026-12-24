@@ -5,7 +5,7 @@ Last updated: 2026-12-24.
 ## Saved checkpoint
 
 - Completed Phase 1 (Steps 0–6), Phase 2 (durable `notification_outbox`, AES-256-GCM secret storage via `KORU_SECRET_KEY`, `${ENV}` interpolation, webhook/SMTP/console delivery, heartbeats, local `koru setup`, authenticated `koru serve [--headless]`, `koru status`), Phase 3 (live React/Vite UI connected to REST + SSE, session auth, sanitized `/status` stream with standalone preview fallback), Phase 4 (200-monitor resource benchmark and `node:sqlite` reassessment in `docs/performance.md`, plus `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `koru.example.yml`, and `MIT` `LICENSE`), Extensions (built-in `TELEGRAM`/`SLACK`/`DISCORD` channels in YAML/UI/notifier, `koru backup`/`unlock`/`rotate-key`/`purge-history`, UI channel CRUD, `DELETE /api/monitors/:key/history`, `SSL` `ca_file`, `--tls-cert`/`--tls-key` direct TLS on `koru serve`, and `--quiet`/`--log-level` on `koru run`), and Onboarding (`koru-uptime` package name, `koru init`, built-in `.env`/`--env-file` loading, zero-config `koru serve`, `setup --if-missing`, and single-command `docker-compose.yml`).
-- Latest verification is recorded below: 198 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
+- Latest verification is recorded below: 202 source tests, 9 compiled `dist/` tests, full lint/typecheck, production Vite + TypeScript build, and isolated 200-monitor benchmark.
 - All commits/changes remain local only; nothing has been pushed to `origin` or published to npm (`"private": true` remains enabled in `package.json`).
 
 ## Working agreement
@@ -128,6 +128,10 @@ Last updated: 2026-12-24.
 
 - Dashboard redesign, approved by the owner (2026-12-24):
   - Added the Overview home page at `/` (`overview-page.tsx`, `overview-hero.tsx`, `koru-spiral.tsx`, `mini-latency.tsx`, `daily-health.ts`): current status, the Koru mark engraved from 90 days of monitor history with the live status dot at its center and per-day details, issues, project health, and recent activity. Unknown routes now open Overview; `G O`, the sidebar, and the command palette link to it.
+  - Extended the Koru mark (`koru-history.ts`, `past-day.tsx`, `wall-display.tsx`): pointing at an issue, project, or event lights its own lines; outages travel inward and recoveries outward; dragging or arrow keys move the whole header to a past day; `F` opens a full-screen wall display; the public `/status` page uses the same header; sign-in and an empty workspace show the mark asleep. The status dot leads the opening animation and changes color through a white flare.
+  - The dashboard now reports a lost server connection after 5 seconds, reconnects, and reloads the workspace. Preview mode can simulate a recovery and an outage from the command palette.
+  - Reworked the lower Overview (`overview-issues.tsx`, `overview-activity.tsx`): outages get the large card with their recent checks, certificates show days left, slow monitors show their usual p95; a recovered card turns green before it leaves; project day bars open that day in the koru; each incident is one row; a quiet workspace shows days without an outage and the next certificate expiry.
+  - Performance: finished engravings are cached per state, the mark's geometry is computed once, the lower lists no longer re-render while dragging, pages other than Overview load as separate chunks, and hashed assets are served as immutable and gzip-compressed (`src/server/assets.ts`). Main-thread stalls in a scripted 70-step drag fell from 1101 ms to about 300 ms (compiled build, 4x CPU slowdown, headless Chrome).
   - Refined the Monitors list: one-row header, Display menu (`display-menu.tsx`), sortable aligned columns, inline diagnostics, and narrow-screen layouts with overlay navigation and inspector.
   - Added authenticated Prometheus `GET /metrics` (`src/server/metrics.ts`), public SVG badges for published monitors at `/status/badge/:key.svg` (`src/server/badge.ts`), and a Settings Integrations section.
   - Prototyped but not included by owner decision: scheduled maintenance, incident acknowledgment and notes, repeat reminders, and monitor dependencies.
@@ -136,10 +140,12 @@ Last updated: 2026-12-24.
 
 Verified locally on Windows after the dashboard redesign (2026-12-24):
 
-- `pnpm.cmd typecheck`: passed. `pnpm.cmd test`: 198 passed. `pnpm.cmd build`: passed. `pnpm.cmd test:dist`: 9 passed.
+- `pnpm.cmd typecheck`: passed. `pnpm.cmd test`: 202 passed. `pnpm.cmd build`: passed. `pnpm.cmd test:dist`: 9 passed.
 - `pnpm.cmd lint`: fails on one existing formatting error in `website/components/quick-start.tsx`, not touched by this work; 15 existing warnings.
 - Compiled `koru serve` with one healthy and one failing local monitor: login, live Overview, and `/metrics` checked in headless Chrome and curl. Overview and Monitors were also checked with sample data at desktop and phone widths.
-- Not rerun: the 200-monitor benchmark and the 220-monitor UI preset.
+- Compiled `koru serve` in headless Chrome: public status, sign-in, outage, recovery, server loss and return, and the first monitor in an empty workspace. With sample data: highlighting, day dragging and keyboard, wall display, reduced motion, phone widths, and the 220-monitor preset (143 fps during the recovery wave on this machine).
+- Not verified: real browser fullscreen, which headless Chrome refuses (its handling was checked with a stub), and screen wake lock.
+- Not rerun: the 200-monitor benchmark. GitHub CI was not run.
 
 Historical checks before the redesign:
 
